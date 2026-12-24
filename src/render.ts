@@ -39,6 +39,7 @@ export function drawBackground(
   ctx: CanvasRenderingContext2D,
   time: number,
   theme: LevelTheme = "forest",
+  parallaxX = 0,
 ): void {
   const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
   const palettes: Record<LevelTheme, [string, string, string]> = {
@@ -116,8 +117,8 @@ export function drawBackground(
     snow: ["rgba(255,255,255,0.85)", "rgba(210,235,255,0.9)"],
     factory: ["rgba(217,164,101,0.5)", "rgba(190,130,70,0.45)"],
   };
-  hill(560, 130, hillColors[theme][0], 0.6);
-  hill(620, 90, hillColors[theme][1], 2.4);
+  hill(560, 130, hillColors[theme][0], 0.6 + parallaxX * 0.0006);
+  hill(620, 90, hillColors[theme][1], 2.4 + parallaxX * 0.0012);
   drawThemeDecor(ctx, time, theme);
 
   // 糖果树（棒棒糖树冠，确定性位置，避开主要平台区视觉中心）
@@ -629,7 +630,7 @@ export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: nu
   ctx.save();
   ctx.translate(cx, feetY - bob);
   ctx.scale((visualH / 112) / Math.sqrt(squash), (visualH / 112) * squash);
-  drawBear(ctx, p.id, time, walking, p.facing, outfit, p.happyTimer > 0 ? "happy" : "normal");
+  drawBear(ctx, p.id, time, walking, p.facing, outfit, p.dizzyTimer > 0 ? "dizzy" : p.happyTimer > 0 ? "happy" : "normal");
   ctx.restore();
 
   // 名字牌（白底深字，浅色背景上也看得清）
@@ -1045,7 +1046,7 @@ export function drawLever(ctx: CanvasRenderingContext2D, lever: Lever, on: boole
 }
 
 export function render(ctx: CanvasRenderingContext2D, state: GameState, outfits: Record<CharacterId, string> = { yier: "classic", bubu: "classic" }): void {
-  drawBackground(ctx, state.time, state.level.theme);
+  drawBackground(ctx, state.time, state.level.theme, (state.players.yier.x + state.players.bubu.x) / 2 - WORLD_W / 2);
   for (const platform of state.level.platforms) drawPlatform(ctx, platform, state.level.theme);
   for (const mover of state.level.movers ?? []) drawMover(ctx, mover, state.time);
   for (const spring of state.level.springs ?? []) drawSpring(ctx, spring, state.time);

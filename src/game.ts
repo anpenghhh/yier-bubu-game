@@ -30,6 +30,8 @@ export interface Player {
   happyTimer: number;
   /** 蹦床弹射保护期：期间不截断上升速度 */
   springGrace: number;
+  /** 死亡重开后晕乎表情计时 */
+  dizzyTimer: number;
 }
 
 export interface Particle {
@@ -73,6 +75,8 @@ export interface GameState {
   leverOn: Record<string, boolean>;
   /** 正在接触的拉杆键（防站着反复扳） */
   leverTouching: Set<string>;
+  /** 贴贴爱心计时 */
+  togetherTimer: number;
   /** 本帧事件（音效/UI 消费后清空） */
   events: string[];
 }
@@ -100,6 +104,7 @@ export function createPlayer(id: CharacterId, x: number, feetY: number): Player 
     landTimer: 0,
     happyTimer: 0,
     springGrace: 0,
+    dizzyTimer: 0,
   };
 }
 
@@ -124,6 +129,7 @@ export function createGame(level: Level = LEVEL1): GameState {
     time: 0,
     leverOn: {},
     leverTouching: new Set(),
+    togetherTimer: 0,
     events: [],
   };
   updateMechanisms(state);
@@ -247,6 +253,7 @@ function resetRun(state: GameState, deadId: CharacterId, poolKind: PoolKind): vo
   for (const id of CHARACTER_IDS) {
     const spawn = state.level.spawns[id];
     state.players[id] = createPlayer(id, spawn.x, spawn.feetY);
+    state.players[id].dizzyTimer = 1.1;
   }
   for (const g of state.collectibles) g.collected = false;
   state.won = false;
@@ -484,6 +491,7 @@ function stepPlayer(state: GameState, p: Player, input: PlayerInput, dt: number)
   }
   p.landTimer = Math.max(0, p.landTimer - dt);
   p.happyTimer = Math.max(0, p.happyTimer - dt);
+  p.dizzyTimer = Math.max(0, p.dizzyTimer - dt);
 
   // 兜底：掉出画面下方则回到出生点（正常关卡有地面，不应触发）
   if (p.y > WORLD_H + 80) {
@@ -559,6 +567,18 @@ export function stepGame(
   }
   updateMechanisms(state);
   applyRules(state);
+  // 两只熊熊靠得很近时，头顶冒贴贴小爱心
+  const a = state.players.yier;
+  const b = state.players.bubu;
+  const dx = (a.x + CHARACTERS.yier.w / 2) - (b.x + CHARACTERS.bubu.w / 2);
+  const dy = a.y - b.y;
+  if (Math.abs(dx) < 74 && Math.abs(dy) < 30 && a.onGround && b.onGround && !state.won) {
+    state.togetherTimer -= dt;
+    if (state.togetherTimer <= 0) {
+      state.togetherTimer = 0.55;
+      spawnParticles(state, (a.x + b.x) / 2 + 18, Math.min(a.y, b.y) - 34, "heart", ["#ff8fab", "#ffb7c9"], 2);
+    }
+  }
 }
 
 /** 通关评级（爱心数 1~3）：收集越全、死亡越少越高。 */
