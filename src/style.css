@@ -1,0 +1,95 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #0e2419;
+  color: #e8f3ea;
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  display: flex;
+  justify-content: center;
+}
+
+.page {
+  width: min(1000px, 100vw);
+  padding: 14px 16px 20px;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: 1px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+}
+
+.hint .yier { color: #7ec3f5; }
+.hint .bubu { color: #ff9d8a; }
+
+#restart {
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #4c7a5c;
+  background: #1e4d36;
+  color: #e8f3ea;
+  cursor: pointer;
+}
+#restart:hover { background: #276144; }
+
+.stage {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+canvas#game {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #173d2c;
+}
+
+.banner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(8, 26, 17, 0.55);
+  font-size: 34px;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+.banner small { font-size: 16px; font-weight: 400; }
+.banner[hidden] { display: none; }
+
+.statusbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.statusbar .rules { color: #a9c8b2; }
