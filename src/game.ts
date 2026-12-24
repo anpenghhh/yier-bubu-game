@@ -26,6 +26,8 @@ export interface Player {
   seesawIndex: number;
   /** 落地挤压计时（秒） */
   landTimer: number;
+  /** 吃到好吃的开心表情计时（秒） */
+  happyTimer: number;
 }
 
 export interface Particle {
@@ -88,6 +90,7 @@ export function createPlayer(id: CharacterId, x: number, feetY: number): Player 
     surface: "platform",
     seesawIndex: -1,
     landTimer: 0,
+    happyTimer: 0,
   };
 }
 
@@ -238,6 +241,7 @@ function applyRules(state: GameState): void {
       const itemRect: Rect = { x: g.x - 11, y: g.y - 11, w: 22, h: 22 };
       if (rectsOverlap(playerRect(p), itemRect)) {
         g.collected = true;
+        p.happyTimer = 0.9;
         const isTanghulu = g.element === "milk";
         spawnParticles(
           state,
@@ -430,6 +434,7 @@ function stepPlayer(state: GameState, p: Player, input: PlayerInput, dt: number)
     spawnParticles(state, p.x + def.w / 2, p.y + def.h, "dust", ["#d9c7a7", "#fff3d6"], 6);
   }
   p.landTimer = Math.max(0, p.landTimer - dt);
+  p.happyTimer = Math.max(0, p.happyTimer - dt);
 
   // 兜底：掉出画面下方则回到出生点（正常关卡有地面，不应触发）
   if (p.y > WORLD_H + 80) {

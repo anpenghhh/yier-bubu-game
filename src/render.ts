@@ -235,6 +235,8 @@ function drawBear(
   time: number,
   walking: boolean,
   facing: number,
+  outfit = "classic",
+  mood: "normal" | "happy" | "dizzy" = "normal",
 ): void {
   const def = CHARACTERS[id];
   const outline = "#4a2c20";
@@ -310,12 +312,27 @@ function drawBear(
   }
   ctx.restore();
 
-  // 眼睛：小黑圆点，间距宽，无黑眼圈
+  // 眼睛：小黑圆点，间距宽，无黑眼圈；开心时弯成月牙，晕乎时变成 ><
   ctx.fillStyle = "#33231c";
+  ctx.strokeStyle = "#33231c";
+  ctx.lineWidth = 3.2;
   for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.arc(s * 18 + look, -63, 4.6, 0, Math.PI * 2);
-    ctx.fill();
+    if (mood === "happy") {
+      ctx.beginPath();
+      ctx.arc(s * 18 + look, -60, 5.5, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.stroke();
+    } else if (mood === "dizzy") {
+      ctx.beginPath();
+      ctx.moveTo(s * 18 + look - 4, -67);
+      ctx.lineTo(s * 18 + look + 4, -59);
+      ctx.moveTo(s * 18 + look + 4, -67);
+      ctx.lineTo(s * 18 + look - 4, -59);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(s * 18 + look, -63, 4.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // 嘴：一二 ω 小嘴；布布小嘴吐粉色小舌头
@@ -340,9 +357,10 @@ function drawBear(
     ctx.stroke();
   }
 
-  // 一二标志性黑蝴蝶领结：压在头与身体交界处，要看得清
-  if (id === "yier") {
-    ctx.fillStyle = "#3a2a24";
+  // 领结：一二标志性黑领结（粉色款换色），布布橘领结款；围巾款被围巾盖住
+  const showBow = outfit !== "scarf" && (id === "yier" || outfit === "bow-orange");
+  if (showBow) {
+    ctx.fillStyle = outfit === "bow-pink" ? "#ff7096" : outfit === "bow-orange" ? "#ffa03d" : "#3a2a24";
     ctx.strokeStyle = outline;
     ctx.lineWidth = 3;
     for (const s of [-1, 1]) {
@@ -359,6 +377,141 @@ function drawBear(
     ctx.fill();
     ctx.stroke();
   }
+
+  drawAccessory(ctx, id, outfit, look, time);
+}
+
+/** 换装配饰（设计坐标同 drawBear：脚底原点、头顶约 -108）。 */
+function drawAccessory(
+  ctx: CanvasRenderingContext2D,
+  id: CharacterId,
+  outfit: string,
+  look: number,
+  time: number,
+): void {
+  const outline = "#4a2c20";
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  if (outfit === "bow-pink") {
+    // 头顶大粉蝴蝶结
+    ctx.fillStyle = "#ff8fab";
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 3.4;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(24, -102);
+      ctx.quadraticCurveTo(24 + s * 20, -118, 24 + s * 21, -102);
+      ctx.quadraticCurveTo(24 + s * 20, -86, 24, -102);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(24, -102, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else if (outfit === "straw") {
+    // 情侣大草帽：宽帽檐 + 圆帽顶 + 缎带
+    ctx.fillStyle = "#f6d67c";
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.ellipse(0, -96, 58, 13, -0.04, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -96, 30, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = id === "yier" ? "#ff7096" : "#e07b2a";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, -96, 29, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.stroke();
+  } else if (outfit === "scarf") {
+    // 爱心围巾：一二蓝、布布红，垂下一截带爱心
+    const main = id === "yier" ? "#7ec8e3" : "#ff8fa3";
+    const dark = id === "yier" ? "#4a9ec4" : "#e75480";
+    ctx.fillStyle = main;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.roundRect(-34, -40, 68, 17, 9);
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 3;
+    for (const x of [-22, -8, 6, 20]) {
+      ctx.beginPath(); ctx.moveTo(x, -39); ctx.lineTo(x, -25); ctx.stroke();
+    }
+    const sway = Math.sin(time * 3) * 2;
+    ctx.fillStyle = main;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.roundRect(12 + sway, -26, 17, 30, 6);
+    ctx.fill(); ctx.stroke();
+    drawHeart(ctx, 20.5 + sway, -12, 5, "#ffffff", 0.95);
+  } else if (outfit === "sakura") {
+    // 耳边樱花发夹
+    ctx.save();
+    ctx.translate(38, -88);
+    ctx.rotate(0.4);
+    ctx.fillStyle = "#ffb7c9";
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.4;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * 7, Math.sin(a) * 7, 6, 4.4, a, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = "#ffd93d";
+    ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  } else if (outfit === "chef") {
+    // 厨师帽：蓬松白帽 + 帽檐
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 3.6;
+    for (const [x, y, r] of [[-20, -106, 16], [0, -114, 19], [20, -106, 16]] as const) {
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.roundRect(-30, -102, 60, 15, 6);
+    ctx.fill(); ctx.stroke();
+    drawHeart(ctx, 0, -94, 4.5, "#ff8fab");
+  } else if (outfit === "honey-pack") {
+    // 蜂蜜罐背包：背在身侧，露出一半
+    ctx.fillStyle = "#e8a33d";
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.roundRect(26, -44, 24, 30, 8);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#8a5a1d";
+    ctx.beginPath();
+    ctx.roundRect(30, -52, 16, 9, 4);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ffd98a";
+    ctx.beginPath();
+    ctx.ellipse(38, -29, 6, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (outfit === "sunglasses") {
+    // 酷酷墨镜
+    ctx.fillStyle = "#2b211c";
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 3;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.roundRect(s * 18 + look - 11, -72, 22, 16, 7);
+      ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.75)";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(s * 18 + look - 6, -58);
+      ctx.lineTo(s * 18 + look + 2, -69);
+      ctx.stroke();
+      ctx.strokeStyle = outline;
+    }
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(-7 + look, -66); ctx.lineTo(7 + look, -66); ctx.stroke();
+  }
 }
 
 /** 在任意位置按指定身高画一只熊熊（开始界面/特写预览用）。 */
@@ -369,16 +522,17 @@ export function drawCharacterPortrait(
   feetY: number,
   height: number,
   time = 0,
+  outfit = "classic",
 ): void {
   ctx.save();
   ctx.translate(cx, feetY);
   const s = height / 112; // 设计高 112（含耳朵）
   ctx.scale(s, s);
-  drawBear(ctx, id, time, false, 1);
+  drawBear(ctx, id, time, false, 1, outfit);
   ctx.restore();
 }
 
-export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: number): void {
+export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: number, outfit = "classic"): void {
   const def = CHARACTERS[p.id];
   const cx = p.x + def.w / 2;
   const feetY = p.y + def.h;
@@ -405,7 +559,7 @@ export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: nu
   ctx.save();
   ctx.translate(cx, feetY - bob);
   ctx.scale((visualH / 112) / Math.sqrt(squash), (visualH / 112) * squash);
-  drawBear(ctx, p.id, time, walking, p.facing);
+  drawBear(ctx, p.id, time, walking, p.facing, outfit, p.happyTimer > 0 ? "happy" : "normal");
   ctx.restore();
 
   // 名字牌（白底深字，浅色背景上也看得清）
@@ -735,7 +889,7 @@ export function drawSeesaw(
   ctx.restore();
 }
 
-export function render(ctx: CanvasRenderingContext2D, state: GameState): void {
+export function render(ctx: CanvasRenderingContext2D, state: GameState, outfits: Record<CharacterId, string> = { yier: "classic", bubu: "classic" }): void {
   drawBackground(ctx, state.time, state.level.theme);
   for (const platform of state.level.platforms) drawPlatform(ctx, platform);
   for (const pool of state.level.pools) drawPool(ctx, pool, state.time);
@@ -753,8 +907,8 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState): void {
   for (const item of state.collectibles) {
     if (!item.collected) drawCollectible(ctx, item.x, item.y, item.element, state.time);
   }
-  drawCharacter(ctx, state.players.yier, state.time);
-  drawCharacter(ctx, state.players.bubu, state.time);
+  drawCharacter(ctx, state.players.yier, state.time, outfits.yier);
+  drawCharacter(ctx, state.players.bubu, state.time, outfits.bubu);
   drawParticles(ctx, state);
 }
 

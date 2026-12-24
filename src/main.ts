@@ -11,6 +11,8 @@ import { inputFor, isGameKey } from "./input";
 import { LEVELS } from "./level";
 import { drawCharacterPortrait, render } from "./render";
 import { ACHIEVEMENTS, loadSave, persistSave, recordWin, totalHearts } from "./save";
+import { OUTFITS, isOutfitUnlocked } from "./outfits";
+import type { CharacterId } from "./types";
 import "./style.css";
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
@@ -66,8 +68,8 @@ function drawPortraits(id: string, yierH = 132, bubuH = 142): void {
   const c = document.getElementById(id) as HTMLCanvasElement | null;
   const pctx = c?.getContext("2d");
   if (!c || !pctx) return;
-  drawCharacterPortrait(pctx, "yier", c.width * 0.31, c.height - 6, yierH, performance.now() / 1000);
-  drawCharacterPortrait(pctx, "bubu", c.width * 0.7, c.height - 6, bubuH, performance.now() / 1000);
+  drawCharacterPortrait(pctx, "yier", c.width * 0.31, c.height - 6, yierH, performance.now() / 1000, save.outfits.yier);
+  drawCharacterPortrait(pctx, "bubu", c.width * 0.7, c.height - 6, bubuH, performance.now() / 1000, save.outfits.bubu);
 }
 
 /* ---------------- 加载页 ---------------- */
@@ -149,8 +151,8 @@ function showLoading(): void {
     rctx.fillText("♥", 421, 122);
     const runX = 60 + eased * 300;
     const bob = Math.abs(Math.sin(elapsed / 110)) * 7;
-    drawCharacterPortrait(rctx, "yier", runX, 140 - bob, 96, elapsed / 1000);
-    drawCharacterPortrait(rctx, "bubu", runX + 74, 140 - Math.abs(Math.cos(elapsed / 110)) * 7, 104, elapsed / 1000);
+    drawCharacterPortrait(rctx, "yier", runX, 140 - bob, 96, elapsed / 1000, save.outfits.yier);
+    drawCharacterPortrait(rctx, "bubu", runX + 74, 140 - Math.abs(Math.cos(elapsed / 110)) * 7, 104, elapsed / 1000, save.outfits.bubu);
     if (p < 1) requestAnimationFrame(tick);
     else {
       window.clearInterval(tipTimer);
@@ -176,6 +178,10 @@ function showMenu(): void {
         <button class="btn primary" id="menu-start" type="button">▶ 开始闯关</button>
         <div class="row">
           <button class="btn" id="menu-map" type="button">🗺 选关地图</button>
+          <button class="btn orange" id="menu-wardrobe" type="button">👒 熊熊换装</button>
+        </div>
+        <div class="row">
+          <button class="btn" id="menu-ach" type="button">🏆 成就墙</button>
           <button class="btn orange" id="menu-help" type="button">📖 玩法说明</button>
         </div>
       </div>
@@ -188,6 +194,8 @@ function showMenu(): void {
     loadLevel(next);
   });
   document.getElementById("menu-map")?.addEventListener("click", showMap);
+  document.getElementById("menu-wardrobe")?.addEventListener("click", showWardrobe);
+  document.getElementById("menu-ach")?.addEventListener("click", showAchievements);
   document.getElementById("menu-help")?.addEventListener("click", showHelp);
 }
 
@@ -245,6 +253,85 @@ function showMap(): void {
     });
   });
   document.getElementById("map-back")?.addEventListener("click", showMenu);
+}
+
+
+/* ---------------- 换装 ---------------- */
+function showWardrobe(): void {
+  screen = "wardrobe";
+  started = false;
+  const hearts = totalHearts(save);
+  const col = (id: CharacterId, title: string, color: string) => `
+    <div class="wardrobe-col">
+      <h3 style="color:${color}">${title}</h3>
+      <canvas id="wardrobe-${id}" width="240" height="168" aria-label="${title}换装预览"></canvas>
+      <div class="outfit-grid">
+        ${OUTFITS[id].map((o) => {
+          const unlocked = isOutfitUnlocked(o, hearts);
+          const selected = save.outfits[id] === o.id;
+          return `<button type="button" class="outfit-btn ${selected ? "selected" : ""} ${unlocked ? "" : "locked"}"
+            data-char="${id}" data-outfit="${o.id}" title="${o.desc}">
+            ${unlocked ? o.name : `🔒 ${o.name}`}
+            ${unlocked ? "" : `<span class="lock-hint">累计 ♥ ${o.hearts} 解锁</span>`}
+          </button>`;
+        }).join("")}
+      </div>
+    </div>`;
+  showOverlay(`
+    <div class="card wardrobe-card">
+      <h2>👒 熊熊换装间</h2>
+      <p class="story" style="margin-bottom:8px">累计爱心 ♥ ${hearts} · 通关收集爱心，解锁更多可爱配饰，换上就进关卡生效</p>
+      <div class="wardrobe-cols">
+        ${col("yier", "一二 · 白熊猫", "#e75480")}
+        ${col("bubu", "布布 · 小棕熊", "#e07b2a")}
+      </div>
+      <div class="row" style="margin-top:14px"><button class="btn primary" id="wardrobe-back" type="button">穿好啦，回主菜单</button></div>
+    </div>`);
+  for (const id of ["yier", "bubu"] as CharacterId[]) {
+    const c = document.getElementById(`wardrobe-${id}`) as HTMLCanvasElement | null;
+    const cctx = c?.getContext("2d");
+    if (c && cctx) drawCharacterPortrait(cctx, id, c.width / 2, c.height - 8, 152, performance.now() / 1000, save.outfits[id]);
+  }
+  overlayEl.querySelectorAll<HTMLButtonElement>(".outfit-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.char as CharacterId;
+      const outfitId = btn.dataset.outfit!;
+      const outfit = OUTFITS[id].find((o) => o.id === outfitId)!;
+      if (!isOutfitUnlocked(outfit, totalHearts(save))) {
+        toast(`🔒 累计 ${outfit.hearts} 颗爱心解锁「${outfit.name}」，先去闯关收集吧`);
+        return;
+      }
+      save.outfits[id] = outfitId;
+      persistSave(save);
+      toast(`✨ ${id === "yier" ? "一二" : "布布"}换上了「${outfit.name}」`);
+      showWardrobe();
+    });
+  });
+  document.getElementById("wardrobe-back")?.addEventListener("click", showMenu);
+}
+
+/* ---------------- 成就墙 ---------------- */
+function showAchievements(): void {
+  screen = "achievements";
+  started = false;
+  const got = save.achievements.length;
+  showOverlay(`
+    <div class="card map-card">
+      <h2>🏆 成就墙</h2>
+      <p class="story">已达成 ${got}/${ACHIEVEMENTS.length} · 累计收集好吃的 ${save.totalCollected} 份 · 通关 ${save.totalWins} 次</p>
+      <div class="ach-grid">
+        ${ACHIEVEMENTS.map((a) => {
+          const has = save.achievements.includes(a.id);
+          return `<div class="ach ${has ? "" : "locked"}">
+            <div class="ach-icon">${has ? a.icon : "🔒"}</div>
+            <div class="ach-name">${a.name}</div>
+            <div class="ach-desc">${a.desc}</div>
+          </div>`;
+        }).join("")}
+      </div>
+      <div class="row"><button class="btn" id="ach-back" type="button">← 回主菜单</button></div>
+    </div>`);
+  document.getElementById("ach-back")?.addEventListener("click", showMenu);
 }
 
 /* ---------------- 玩法说明 ---------------- */
@@ -374,6 +461,10 @@ if (forcedLevel !== null) {
 } else if (forcedScreen === "menu") showMenu();
 else if (forcedScreen === "map") showMap();
 else if (forcedScreen === "help") showHelp();
+else if (forcedScreen === "wardrobe") {
+  if (params.get("demo")) { save.outfits = { yier: "straw", bubu: "scarf" }; }
+  showWardrobe();
+} else if (forcedScreen === "achievements") showAchievements();
 else showLoading();
 
 let last = performance.now();
@@ -399,7 +490,7 @@ function frame(now: number): void {
   } else {
     state.time += frameDt; // 覆盖层下保持呼吸/漂移动画
   }
-  render(ctx, state);
+  render(ctx, state, save.outfits);
 
   const tanghulu = `${collectedCount(state, "milk")}/${totalCollectibles(state, "milk")}`;
   const drumstick = `${collectedCount(state, "honey")}/${totalCollectibles(state, "honey")}`;
