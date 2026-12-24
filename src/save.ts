@@ -1,4 +1,5 @@
 import type { CharacterId } from "./types";
+import type { TimeRecord } from "./daily";
 
 /** 本地存档：关卡进度/爱心/最佳用时/换装/设置/成就，全部存 localStorage。 */
 export interface SaveData {
@@ -14,6 +15,8 @@ export interface SaveData {
   muted: boolean;
   music: boolean;
   achievements: string[];
+  /** 计时速通榜：key 为关卡下标字符串或 "escape"，每关前 5 名用时（含日期） */
+  timeRecords: Record<string, TimeRecord[]>;
 }
 
 export const SAVE_KEY = "yier-bubu-save-v1";
@@ -30,6 +33,7 @@ export function defaultSave(): SaveData {
     muted: false,
     music: true,
     achievements: [],
+    timeRecords: {},
   };
 }
 
@@ -38,19 +42,30 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
-export function loadSave(storage?: StorageLike): SaveData {
+export function loadSave(storage?: StorageLike, levelCount = 12): SaveData {
   try {
     const raw = (storage ?? globalThis.localStorage)?.getItem(SAVE_KEY);
     if (!raw) return defaultSave();
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     const base = defaultSave();
+    const hearts = parsed.hearts ?? {};
+    // 存档兼容：老版本只有 6 关，unlocked 被封顶在 6；已通关第 6 关的
+    // 老存档升级后应能进第 7 关——按已通关最高关推导解锁进度，爱心原样保留。
+    const completed = Object.keys(hearts).map(Number).filter((n) => Number.isFinite(n));
+    const derivedUnlocked = completed.length ? Math.max(...completed) + 2 : 1;
+    const unlocked = Math.max(
+      1,
+      Math.min(levelCount, Math.max(parsed.unlocked ?? 1, derivedUnlocked)),
+    );
     return {
       ...base,
       ...parsed,
-      hearts: parsed.hearts ?? {},
+      unlocked,
+      hearts,
       bestTime: parsed.bestTime ?? {},
       outfits: { ...base.outfits, ...(parsed.outfits ?? {}) },
       achievements: parsed.achievements ?? [],
+      timeRecords: parsed.timeRecords ?? {},
       version: 1,
     };
   } catch {

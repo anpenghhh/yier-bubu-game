@@ -3,3 +3,11 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 .DS_Store
+
+# 自动更新签名密钥：私钥绝不进仓库（公钥在 tauri.conf.json 里是公开的）
+# 开发私钥在仓库外 ~/workspace/yier-bubu-game-private/，正式私钥由 Juy 保管
+*.key
+*.key.pub
+*.pem
+yier-bubu*.key*
+.tauri/
