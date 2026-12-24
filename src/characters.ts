@@ -14,7 +14,7 @@ export interface CharacterDef {
   earColor: string;
   blushColor: string;
   outlineColor: string;
-  /** 元素代表色（池子、收集物、门） */
+  /** 代表色（门、按钮、挡板）：一二粉、布布橘 */
   accentColor: string;
   /** 操作键位说明 */
   keysLabel: string;
@@ -24,7 +24,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
   yier: {
     id: "yier",
     name: "一二",
-    element: "water",
+    element: "milk",
     w: 34,
     h: 38,
     bodyColor: "#ffffff",
@@ -32,13 +32,13 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     earColor: "#3a2e2a",
     blushColor: "#ffb7c9",
     outlineColor: "#4a3a34",
-    accentColor: "#3d9be9",
+    accentColor: "#ff8fb8",
     keysLabel: "A / D 移动，W 跳",
   },
   bubu: {
     id: "bubu",
     name: "布布",
-    element: "fire",
+    element: "honey",
     w: 38,
     h: 42,
     bodyColor: "#c98a5e",
@@ -46,7 +46,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     earColor: "#8a5a38",
     blushColor: "#ffb84d",
     outlineColor: "#5a3d28",
-    accentColor: "#e85447",
+    accentColor: "#ffa03d",
     keysLabel: "← / → 移动，↑ 跳",
   },
 };

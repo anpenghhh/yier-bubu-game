@@ -1,5 +1,12 @@
 import { FIXED_DT } from "./constants";
-import { createGame, stepGame, type GameState } from "./game";
+import { CHARACTERS } from "./characters";
+import {
+  collectedCount,
+  createGame,
+  stepGame,
+  totalCollectibles,
+  type GameState,
+} from "./game";
 import { inputFor, isGameKey } from "./input";
 import { render } from "./render";
 import "./style.css";
@@ -43,7 +50,17 @@ function frame(now: number): void {
     acc -= FIXED_DT;
   }
   render(ctx, state);
-  statusEl.textContent = state.level.name;
+  const tanghulu = `${collectedCount(state, "milk")}/${totalCollectibles(state, "milk")}`;
+  const drumstick = `${collectedCount(state, "honey")}/${totalCollectibles(state, "honey")}`;
+  const deathHint =
+    state.deathTimer > 0 && state.lastDeath
+      ? ` · ${CHARACTERS[state.lastDeath].name}掉进池子了，本关重开`
+      : "";
+  statusEl.textContent = `${state.level.name} · 糖葫芦 ${tanghulu} · 大鸡腿 ${drumstick} · 死亡 ${state.deaths} 次${deathHint}`;
+  if (state.won && bannerEl.hidden) {
+    bannerEl.innerHTML = `一起回家贴贴啦！<small>糖葫芦 ${tanghulu} · 大鸡腿 ${drumstick} · 死亡 ${state.deaths} 次<br>按 R 再来一局</small>`;
+    bannerEl.hidden = false;
+  }
   requestAnimationFrame(frame);
 }
 

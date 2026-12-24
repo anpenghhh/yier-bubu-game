@@ -1,6 +1,8 @@
 import { CHARACTERS } from "./characters";
 import { WORLD_H, WORLD_W } from "./constants";
-import type { GameState, Player } from "./game";
+import { isInDoor, type GameState, type Player } from "./game";
+import type { Pool } from "./level";
+import type { CharacterId } from "./types";
 import type { Rect } from "./types";
 
 /**
@@ -215,9 +217,191 @@ export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: nu
   ctx.restore();
 }
 
+const POOL_STYLE: Record<Pool["kind"], { main: string; light: string; label: string }> = {
+  milk: { main: "#f7ead2", light: "#ffffff", label: "牛奶池" },
+  honey: { main: "#e8a33d", light: "#ffd98a", label: "蜂蜜池" },
+  bitter: { main: "#4fae4a", light: "#a8e063", label: "苦瓜汁池" },
+};
+
+export function drawPool(ctx: CanvasRenderingContext2D, pool: Pool, time: number): void {
+  const { rect } = pool;
+  const colors = POOL_STYLE[pool.kind];
+  ctx.save();
+  ctx.fillStyle = colors.main;
+  roundRect(ctx, { x: rect.x, y: rect.y, w: rect.w, h: rect.h + 6 }, 5);
+  ctx.fill();
+  // 液面波浪
+  ctx.strokeStyle = colors.light;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let x = rect.x; x <= rect.x + rect.w; x += 4) {
+    const y = rect.y + 2 + Math.sin(time * 4 + x * 0.14) * 1.8;
+    if (x === rect.x) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  // 液面气泡点缀（确定性位置）
+  ctx.fillStyle = colors.light;
+  ctx.globalAlpha = 0.75;
+  for (let i = 0; i < Math.floor(rect.w / 22); i++) {
+    const bx = rect.x + 12 + i * 22 + Math.sin(time * 2 + i * 1.7) * 3;
+    const by = rect.y + 6 + Math.cos(time * 3 + i * 2.3) * 2;
+    ctx.beginPath();
+    ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = "bold 11px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = "rgba(0,0,0,0.55)";
+  ctx.lineWidth = 3;
+  const lx = rect.x + rect.w / 2;
+  ctx.strokeText(colors.label, lx, rect.y - 5);
+  ctx.fillText(colors.label, lx, rect.y - 5);
+  ctx.restore();
+}
+
+export function drawCollectible(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  element: "milk" | "honey",
+  time: number,
+): void {
+  const bobY = y + Math.sin(time * 3 + x * 0.05) * 3;
+  ctx.save();
+  ctx.translate(x, bobY);
+  ctx.rotate(Math.sin(time * 2 + x) * 0.12);
+  if (element === "milk") {
+    // 糖葫芦：一二的收集物，竹签串三颗红山楂
+    ctx.strokeStyle = "#c9a06a";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -16);
+    ctx.lineTo(0, 16);
+    ctx.stroke();
+    for (const dy of [-10, 0, 10]) {
+      ctx.fillStyle = "#d93a2b";
+      ctx.strokeStyle = "rgba(0,0,0,0.3)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, dy, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      ctx.beginPath();
+      ctx.arc(-2.5, dy - 2.5, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // 大鸡腿：布布的收集物，肉 + 骨头
+    ctx.rotate(-0.6);
+    ctx.fillStyle = "#b06a35";
+    ctx.strokeStyle = "rgba(0,0,0,0.3)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, -4, 10, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,220,180,0.7)";
+    ctx.beginPath();
+    ctx.ellipse(-3.5, -8, 3.5, 5, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#f3ead8";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.lineTo(0, 15);
+    ctx.stroke();
+    ctx.fillStyle = "#f3ead8";
+    for (const dx of [-3.5, 3.5]) {
+      ctx.beginPath();
+      ctx.arc(dx, 16, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+export function drawDoor(
+  ctx: CanvasRenderingContext2D,
+  rect: Rect,
+  id: CharacterId,
+  occupied: boolean,
+  time: number,
+): void {
+  const def = CHARACTERS[id];
+  ctx.save();
+  // 石框
+  ctx.fillStyle = "#6b7a68";
+  roundRect(ctx, { x: rect.x - 6, y: rect.y - 8, w: rect.w + 12, h: rect.h + 8 }, 8);
+  ctx.fill();
+  ctx.strokeStyle = "#39463a";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // 门洞（站对人时发光）
+  const glow = occupied ? 0.55 + Math.sin(time * 6) * 0.2 : 0.22;
+  ctx.fillStyle = def.accentColor;
+  ctx.globalAlpha = glow;
+  roundRect(ctx, rect, 6);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = def.accentColor;
+  ctx.lineWidth = 2.5;
+  roundRect(ctx, rect, 6);
+  ctx.stroke();
+  // 门标记：一二黑色领结，布布蜂蜜罐
+  const mx = rect.x + rect.w / 2;
+  const my = rect.y + 18;
+  if (id === "yier") {
+    ctx.fillStyle = "#3a2e2a";
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(mx + sgn * 13, my - 7);
+      ctx.lineTo(mx + sgn * 13, my + 7);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(mx, my, 4, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = "#e8a33d";
+    ctx.strokeStyle = "#8a5a1d";
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, { x: mx - 10, y: my - 8, w: 20, h: 17 }, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#8a5a1d";
+    roundRect(ctx, { x: mx - 7, y: my - 13, w: 14, h: 6 }, 3);
+    ctx.fill();
+    ctx.fillStyle = "#ffd98a";
+    ctx.beginPath();
+    ctx.ellipse(mx, my + 1, 5, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // 门楣名字
+  ctx.font = "bold 14px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = "rgba(0,0,0,0.6)";
+  ctx.lineWidth = 3;
+  ctx.strokeText(def.name, rect.x + rect.w / 2, rect.y - 14);
+  ctx.fillText(def.name, rect.x + rect.w / 2, rect.y - 14);
+  ctx.restore();
+}
+
 export function render(ctx: CanvasRenderingContext2D, state: GameState): void {
   drawBackground(ctx, state.time);
   for (const platform of state.level.platforms) drawPlatform(ctx, platform);
+  for (const pool of state.level.pools) drawPool(ctx, pool, state.time);
+  drawDoor(ctx, state.level.doors.yier, "yier", isInDoor(state, "yier"), state.time);
+  drawDoor(ctx, state.level.doors.bubu, "bubu", isInDoor(state, "bubu"), state.time);
+  for (const item of state.collectibles) {
+    if (!item.collected) drawCollectible(ctx, item.x, item.y, item.element, state.time);
+  }
   drawCharacter(ctx, state.players.yier, state.time);
   drawCharacter(ctx, state.players.bubu, state.time);
 }

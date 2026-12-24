@@ -1,7 +1,7 @@
 export type CharacterId = "yier" | "bubu";
 
-/** 一二属水（蓝），布布属火（红），沿用冰火人的元素区分规则。 */
-export type ElementKind = "water" | "fire";
+/** 一二属牛奶（粉），布布属蜂蜜（橘）：只模仿冰火人的区分机制，命名贴合一二布布。 */
+export type ElementKind = "milk" | "honey";
 
 export interface Rect {
   x: number;

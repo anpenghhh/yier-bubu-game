@@ -1,7 +1,13 @@
 import { CHARACTERS, CHARACTER_IDS } from "./characters";
 import { GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED, MOVE_SPEED, WORLD_H, WORLD_W } from "./constants";
-import { LEVEL1, type Level } from "./level";
-import { rectsOverlap, type CharacterId, type PlayerInput, type Rect } from "./types";
+import { LEVEL1, type Collectible, type Level, type PoolKind } from "./level";
+import {
+  rectsOverlap,
+  type CharacterId,
+  type ElementKind,
+  type PlayerInput,
+  type Rect,
+} from "./types";
 
 export interface Player {
   id: CharacterId;
@@ -17,9 +23,19 @@ export interface Player {
   prevJump: boolean;
 }
 
+export interface CollectibleState extends Collectible {
+  collected: boolean;
+}
+
 export interface GameState {
   level: Level;
   players: Record<CharacterId, Player>;
+  collectibles: CollectibleState[];
+  deaths: number;
+  won: boolean;
+  /** 最近一次死亡的角色与提示计时（秒），给 HUD 用 */
+  lastDeath: CharacterId | null;
+  deathTimer: number;
   /** 已运行的模拟时间（秒） */
   time: number;
 }
@@ -52,8 +68,79 @@ export function createGame(level: Level = LEVEL1): GameState {
       yier: createPlayer("yier", level.spawns.yier.x, level.spawns.yier.feetY),
       bubu: createPlayer("bubu", level.spawns.bubu.x, level.spawns.bubu.feetY),
     },
+    collectibles: level.collectibles.map((g) => ({ ...g, collected: false })),
+    deaths: 0,
+    won: false,
+    lastDeath: null,
+    deathTimer: 0,
     time: 0,
   };
+}
+
+/** 元素规则：牛奶池杀布布、蜂蜜池杀一二、苦瓜汁池都杀。 */
+export function poolKills(kind: PoolKind, element: ElementKind): boolean {
+  if (kind === "bitter") return true;
+  return kind !== element;
+}
+
+export function collectedCount(state: GameState, element: ElementKind): number {
+  return state.collectibles.filter((g) => g.element === element && g.collected).length;
+}
+
+export function totalCollectibles(state: GameState, element: ElementKind): number {
+  return state.collectibles.filter((g) => g.element === element).length;
+}
+
+/** 是否站在自己那扇门前（脚踩实地且身体与门框重叠）。 */
+export function isInDoor(state: GameState, id: CharacterId): boolean {
+  const p = state.players[id];
+  return p.onGround && rectsOverlap(playerRect(p), state.level.doors[id]);
+}
+
+/** 死亡重开本关：两人回出生点、收集物重置，死亡计数保留。 */
+function resetRun(state: GameState, deadId: CharacterId): void {
+  state.deaths += 1;
+  state.lastDeath = deadId;
+  state.deathTimer = 2;
+  for (const id of CHARACTER_IDS) {
+    const spawn = state.level.spawns[id];
+    state.players[id] = createPlayer(id, spawn.x, spawn.feetY);
+  }
+  for (const g of state.collectibles) g.collected = false;
+  state.won = false;
+}
+
+function applyRules(state: GameState): void {
+  // 收集收集物：只有同元素能吃，对方碰到不收集
+  for (const id of CHARACTER_IDS) {
+    const p = state.players[id];
+    const element = CHARACTERS[id].element;
+    for (const g of state.collectibles) {
+      if (g.collected || g.element !== element) continue;
+      const itemRect: Rect = { x: g.x - 11, y: g.y - 11, w: 22, h: 22 };
+      if (rectsOverlap(playerRect(p), itemRect)) g.collected = true;
+    }
+  }
+
+  // 池子死亡：任意一人死，本关重开
+  for (const id of CHARACTER_IDS) {
+    const p = state.players[id];
+    const element = CHARACTERS[id].element;
+    for (const pool of state.level.pools) {
+      // 脚底真正浸入液面才算碰池，跳跃擦过池面不误杀
+      const feetInPool =
+        rectsOverlap(playerRect(p), pool.rect) && p.y + CHARACTERS[id].h > pool.rect.y + 8;
+      if (poolKills(pool.kind, element) && feetInPool) {
+        resetRun(state, id);
+        return;
+      }
+    }
+  }
+
+  // 双门通关：两人同时站在各自门前
+  if (isInDoor(state, "yier") && isInDoor(state, "bubu")) {
+    state.won = true;
+  }
 }
 
 /** 当前所有实体碰撞盒（平台；后续功能点的挡板也并入这里）。 */
@@ -138,7 +225,10 @@ export function stepGame(
   dt: number,
 ): void {
   state.time += dt;
+  state.deathTimer = Math.max(0, state.deathTimer - dt);
+  if (state.won) return; // 通关后冻结，按 R 重开
   for (const id of CHARACTER_IDS) {
     stepPlayer(state, state.players[id], inputs[id], dt);
   }
+  applyRules(state);
 }

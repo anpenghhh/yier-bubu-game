@@ -11,12 +11,12 @@ function run(state: ReturnType<typeof createGame>, inputs: Parameters<typeof ste
 }
 
 describe("功能点1：双角色区分", () => {
-  it("一二是白熊猫属水，布布是棕熊属火，个头稍大", () => {
+  it("一二是白熊猫属牛奶，布布是棕熊属蜂蜜，个头稍大", () => {
     expect(CHARACTERS.yier.name).toBe("一二");
-    expect(CHARACTERS.yier.element).toBe("water");
+    expect(CHARACTERS.yier.element).toBe("milk");
     expect(CHARACTERS.yier.bodyColor).toBe("#ffffff");
     expect(CHARACTERS.bubu.name).toBe("布布");
-    expect(CHARACTERS.bubu.element).toBe("fire");
+    expect(CHARACTERS.bubu.element).toBe("honey");
     expect(CHARACTERS.bubu.w).toBeGreaterThan(CHARACTERS.yier.w);
     expect(CHARACTERS.bubu.h).toBeGreaterThan(CHARACTERS.yier.h);
     expect(CHARACTERS.yier.accentColor).not.toBe(CHARACTERS.bubu.accentColor);

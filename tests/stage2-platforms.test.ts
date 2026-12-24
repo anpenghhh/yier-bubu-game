@@ -52,8 +52,10 @@ describe("功能点2：平台碰撞", () => {
 
   it("侧面撞墙被挡住，不能穿墙", () => {
     const s = createGame({
+      ...LEVEL1,
+      pools: [],
+      collectibles: [],
       name: "test",
-      spawns: LEVEL1.spawns,
       platforms: [
         { x: 0, y: 596, w: 960, h: 44 },
         { x: 800, y: 400, w: 30, h: 196 }, // 落地墙
@@ -90,7 +92,7 @@ describe("功能点2：平台碰撞", () => {
 describe("功能点2：台阶跳跃够得着（路线可行性）", () => {
   it("地面 -> 右侧台阶（515）", () => {
     const s = createGame();
-    s.players.yier.x = 680;
+    s.players.yier.x = 720; // 苦瓜汁池（640~710）之后
     let jumped = false;
     for (let i = 0; i < Math.round(3 / FIXED_DT); i++) {
       const wantJump = !jumped && s.players.yier.x > 735;
