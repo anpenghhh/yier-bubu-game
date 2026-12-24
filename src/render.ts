@@ -1,6 +1,6 @@
 import { CHARACTERS } from "./characters";
 import { WORLD_H, WORLD_W } from "./constants";
-import { GROUND, type GameState, type Player } from "./game";
+import type { GameState, Player } from "./game";
 import type { Rect } from "./types";
 
 /**
@@ -217,7 +217,7 @@ export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: nu
 
 export function render(ctx: CanvasRenderingContext2D, state: GameState): void {
   drawBackground(ctx, state.time);
-  drawPlatform(ctx, GROUND);
+  for (const platform of state.level.platforms) drawPlatform(ctx, platform);
   drawCharacter(ctx, state.players.yier, state.time);
   drawCharacter(ctx, state.players.bubu, state.time);
 }

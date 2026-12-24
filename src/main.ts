@@ -43,7 +43,7 @@ function frame(now: number): void {
     acc -= FIXED_DT;
   }
   render(ctx, state);
-  statusEl.textContent = "双人同键盘合作：一二用 WASD，布布用方向键";
+  statusEl.textContent = state.level.name;
   requestAnimationFrame(frame);
 }
 

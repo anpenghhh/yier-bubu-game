@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHARACTERS } from "../src/characters";
 import { FIXED_DT, WORLD_W } from "../src/constants";
-import { createGame, GROUND, stepGame } from "../src/game";
+import { createGame, stepGame } from "../src/game";
 import { inputFor } from "../src/input";
 import { IDLE_INPUT } from "../src/types";
 
@@ -46,11 +46,12 @@ describe("功能点1：双人同键盘操作", () => {
     expect(s.players.yier.y + CHARACTERS.yier.h).toBeLessThan(feet0 - 40);
     run(s, { yier: IDLE_INPUT, bubu: IDLE_INPUT }, 1);
     expect(s.players.yier.onGround).toBe(true);
-    expect(s.players.yier.y + CHARACTERS.yier.h).toBeCloseTo(GROUND.y, 5);
+    expect(s.players.yier.y + CHARACTERS.yier.h).toBeCloseTo(596, 5);
   });
 
   it("角色不能走出画面左右边界", () => {
     const s = createGame();
+    s.players.bubu.y = 270 - CHARACTERS.bubu.h; // 顶层平台上，右侧无遮挡
     run(s, { yier: { left: true, right: false, jump: false }, bubu: { left: false, right: true, jump: false } }, 5);
     expect(s.players.yier.x).toBe(0);
     expect(s.players.bubu.x).toBe(WORLD_W - CHARACTERS.bubu.w);
