@@ -1,6 +1,6 @@
 {
   "name": "yier-bubu-game",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "一二布布闯关游戏：双人合作平台闯关（网页版，后续 Tauri 打包 macOS）",
@@ -8,7 +8,10 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tauri:dev": "npx @tauri-apps/cli@^2 dev",
+    "tauri:build": "npx @tauri-apps/cli@^2 build",
+    "tauri:icon": "npx @tauri-apps/cli@^2 icon src-tauri/icons/icon.png"
   },
   "devDependencies": {
     "typescript": "^5.7.0",
