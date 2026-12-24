@@ -2,11 +2,9 @@
 
 模仿《森林冰火人》玩法的双人合作闯关小游戏，主角换成一二和布布。网页版 + macOS 软件版（Tauri 2 包装同一套代码）。
 
-![主菜单](screenshots/menu.png)
+![一二布布](assets/banner.svg)
 
-![第一关 · 糖果森林](screenshots/level1.png)
-
-![第四关 · 星空夜话](screenshots/level4.png)
+> 游戏截图在本地 `screenshots/` 文件夹（主菜单、选关地图、换装间、六关画面）。
 
 ## 玩法
 
