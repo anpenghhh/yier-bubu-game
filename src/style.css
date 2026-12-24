@@ -3,8 +3,8 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: #0e2419;
-  color: #e8f3ea;
+  background: linear-gradient(180deg, #ffe3ec, #fff3d6 55%, #d8f3dc);
+  color: #5a3d28;
   font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
   display: flex;
   justify-content: center;
@@ -46,12 +46,12 @@ body {
   font-size: 14px;
   padding: 6px 14px;
   border-radius: 999px;
-  border: 1px solid #4c7a5c;
-  background: #1e4d36;
-  color: #e8f3ea;
+  border: 1px solid #e5989b;
+  background: #ff8fab;
+  color: #5a3d28;
   cursor: pointer;
 }
-#restart:hover { background: #276144; }
+#restart:hover { background: #ff7096; }
 
 .stage {
   position: relative;
@@ -64,7 +64,7 @@ canvas#game {
   display: block;
   width: 100%;
   height: auto;
-  background: #173d2c;
+  background: #ffe3ec;
 }
 
 .banner {
@@ -75,7 +75,7 @@ canvas#game {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: rgba(8, 26, 17, 0.55);
+  background: rgba(255, 240, 246, 0.72); color: #b03060;
   font-size: 34px;
   font-weight: 700;
   text-align: center;
@@ -92,4 +92,6 @@ canvas#game {
   margin-top: 10px;
   font-size: 14px;
 }
-.statusbar .rules { color: #a9c8b2; }
+.statusbar .rules { color: #8a6a4f; }
+
+.topbar .subtitle { font-size: 14px; font-weight: 400; color: #b03060; margin-left: 8px; }

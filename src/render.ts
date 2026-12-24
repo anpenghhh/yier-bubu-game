@@ -15,81 +15,239 @@ function roundRect(ctx: CanvasRenderingContext2D, r: Rect, radius: number): void
   ctx.roundRect(r.x, r.y, r.w, r.h, radius);
 }
 
-export function drawBackground(ctx: CanvasRenderingContext2D, time: number): void {
+function drawHeart(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+  alpha = 1,
+): void {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y + size * 0.9);
+  ctx.bezierCurveTo(x - size * 1.3, y + size * 0.1, x - size * 0.7, y - size * 0.9, x, y - size * 0.25);
+  ctx.bezierCurveTo(x + size * 0.7, y - size * 0.9, x + size * 1.3, y + size * 0.1, x, y + size * 0.9);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** 熊熊村糖果森林：暖粉天空、爱心云、糖果树、远山花草。theme 区分关卡氛围。 */
+export function drawBackground(
+  ctx: CanvasRenderingContext2D,
+  time: number,
+  theme: "forest" | "sunset" = "forest",
+): void {
   const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-  grad.addColorStop(0, "#173d2c");
-  grad.addColorStop(0.6, "#1e4d36");
-  grad.addColorStop(1, "#143325");
+  if (theme === "forest") {
+    grad.addColorStop(0, "#ffe3ec");
+    grad.addColorStop(0.45, "#fff3d6");
+    grad.addColorStop(1, "#d8f3dc");
+  } else {
+    grad.addColorStop(0, "#ffd6a5");
+    grad.addColorStop(0.5, "#ffb4a2");
+    grad.addColorStop(1, "#e5989b");
+  }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-  // 石砖纹理（确定性伪随机，避免每帧闪烁）
-  ctx.strokeStyle = "rgba(255,255,255,0.045)";
-  ctx.lineWidth = 1;
-  for (let y = 0; y <= WORLD_H; y += 40) {
+  // 太阳（带腮红）
+  const sunX = theme === "forest" ? 852 : 108;
+  ctx.save();
+  ctx.fillStyle = "#ffd93d";
+  ctx.beginPath();
+  ctx.arc(sunX, 74, 34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(230,160,40,0.6)";
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + time * 0.05;
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(WORLD_W, y);
+    ctx.moveTo(sunX + Math.cos(a) * 42, 74 + Math.sin(a) * 42);
+    ctx.lineTo(sunX + Math.cos(a) * 52, 74 + Math.sin(a) * 52);
     ctx.stroke();
-    const offset = (y / 40) % 2 === 0 ? 0 : 40;
-    for (let x = offset; x <= WORLD_W; x += 80) {
+  }
+  ctx.fillStyle = "rgba(255,150,150,0.7)";
+  for (const sgn of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(sunX + sgn * 16, 82, 7, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // 爱心云（缓慢漂移）
+  for (let i = 0; i < 6; i++) {
+    const baseX = ((i * 173 + time * (6 + i * 2)) % (WORLD_W + 160)) - 80;
+    const y = 52 + ((i * 53) % 110);
+    const size = 13 + (i % 3) * 5;
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    for (const [dx, dy, r] of [[0, 0, size], [size * 0.9, 3, size * 0.75], [-size * 0.9, 3, size * 0.7]] as const) {
       ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x, y + 40);
-      ctx.stroke();
+      ctx.arc(baseX + dx, y + dy, r, 0, Math.PI * 2);
+      ctx.fill();
     }
+    ctx.restore();
+    drawHeart(ctx, baseX, y - 2, size * 0.42, "#ffb7c9", 0.9);
   }
 
-  // 顶部藤蔓
-  ctx.strokeStyle = "rgba(90, 170, 100, 0.55)";
+  // 远山（两层圆润山丘）
+  const hill = (baseY: number, amp: number, color: string, phase: number) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, WORLD_H);
+    for (let x = 0; x <= WORLD_W; x += 24) {
+      ctx.lineTo(x, baseY - Math.abs(Math.sin(x * 0.006 + phase)) * amp);
+    }
+    ctx.lineTo(WORLD_W, WORLD_H);
+    ctx.closePath();
+    ctx.fill();
+  };
+  hill(560, 130, theme === "forest" ? "rgba(149,213,178,0.55)" : "rgba(229,152,155,0.5)", 0.6);
+  hill(620, 90, theme === "forest" ? "rgba(116,198,157,0.5)" : "rgba(181,131,141,0.45)", 2.4);
+
+  // 糖果树（棒棒糖树冠，确定性位置，避开主要平台区视觉中心）
+  const trees: Array<[number, number, string]> = [
+    [52, 596, "#ff8fab"], [905, 596, "#ffb84d"], [470, 596, "#95d5b2"],
+    [120, 410, "#ffc8dd"], [845, 410, "#a2d2ff"],
+  ];
+  for (const [tx, groundY, color] of trees) {
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = "#8a5a38";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(tx, groundY);
+    ctx.lineTo(tx, groundY - 52);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(tx, groundY - 72, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.75)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(tx, groundY - 72, 18, time * 0.15, time * 0.15 + 4.2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 顶部藤蔓 + 小花
+  ctx.strokeStyle = "rgba(82,160,95,0.65)";
   ctx.lineWidth = 3;
   for (let i = 0; i < 14; i++) {
     const x = 30 + i * 68;
-    const len = 26 + ((i * 37) % 34) + Math.sin(time * 0.8 + i) * 2;
+    const len = 24 + ((i * 37) % 32) + Math.sin(time * 0.8 + i) * 2;
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.quadraticCurveTo(x + 6, len / 2, x - 3, len);
     ctx.stroke();
-    ctx.fillStyle = "rgba(110, 200, 120, 0.7)";
-    ctx.beginPath();
-    ctx.ellipse(x - 3, len, 6, 4, 0.6, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = i % 2 ? "#ff8fab" : "#ffd93d";
+    for (let petal = 0; petal < 5; petal++) {
+      const a = (petal / 5) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(x - 3 + Math.cos(a) * 4.5, len + Math.sin(a) * 4.5, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 飘浮小爱心
+  for (let i = 0; i < 10; i++) {
+    const x = (i * 97 + 40 + Math.sin(time * 0.7 + i * 1.9) * 14) % WORLD_W;
+    const y = 120 + ((i * 61) % 420) + Math.cos(time * 0.9 + i) * 8;
+    drawHeart(ctx, x, y, 5 + (i % 3) * 2, "#ff8fab", 0.35);
   }
 }
 
 export function drawPlatform(ctx: CanvasRenderingContext2D, r: Rect): void {
-  ctx.fillStyle = "#5d6b5a";
-  roundRect(ctx, r, 5);
+  ctx.save();
+  // 木质主体（圆角）
+  const wood = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+  wood.addColorStop(0, "#c98a5e");
+  wood.addColorStop(1, "#9c6642");
+  ctx.fillStyle = wood;
+  roundRect(ctx, r, 8);
   ctx.fill();
-  ctx.strokeStyle = "#39463a";
+  ctx.strokeStyle = "#6e4a26";
   ctx.lineWidth = 2;
   ctx.stroke();
-  // 顶部苔藓
-  ctx.fillStyle = "#6fae5f";
-  roundRect(ctx, { x: r.x, y: r.y, w: r.w, h: Math.min(8, r.h) }, 4);
-  ctx.fill();
-  // 石纹
-  ctx.strokeStyle = "rgba(0,0,0,0.16)";
-  ctx.lineWidth = 1;
+  // 木纹竖线
+  ctx.strokeStyle = "rgba(110,74,38,0.45)";
+  ctx.lineWidth = 1.5;
   for (let x = r.x + 26; x < r.x + r.w - 6; x += 34) {
     ctx.beginPath();
-    ctx.moveTo(x, r.y + 10);
-    ctx.lineTo(x, r.y + r.h - 4);
+    ctx.moveTo(x, r.y + 11);
+    ctx.lineTo(x, r.y + r.h - 5);
     ctx.stroke();
   }
+  // 草皮顶（波浪边）
+  ctx.fillStyle = "#74c69d";
+  ctx.beginPath();
+  ctx.moveTo(r.x, r.y + 9);
+  for (let x = r.x; x <= r.x + r.w; x += 16) {
+    ctx.quadraticCurveTo(x + 8, r.y + 13, x + 16, r.y + 9);
+  }
+  ctx.lineTo(r.x + r.w, r.y);
+  ctx.lineTo(r.x, r.y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#40916c";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(r.x, r.y + 1);
+  ctx.lineTo(r.x + r.w, r.y + 1);
+  ctx.stroke();
+  // 草皮小花（确定性位置，长平台才有）
+  if (r.w >= 120) {
+    for (let i = 0; i < Math.floor(r.w / 90); i++) {
+      const fx = r.x + 34 + i * 90 + ((r.y * 7 + i * 31) % 23);
+      ctx.strokeStyle = "#40916c";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(fx, r.y + 2);
+      ctx.lineTo(fx, r.y - 7);
+      ctx.stroke();
+      ctx.fillStyle = i % 2 ? "#ff8fab" : "#ffd93d";
+      for (let petal = 0; petal < 5; petal++) {
+        const a = (petal / 5) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(fx + Math.cos(a) * 3.6, r.y - 9 + Math.sin(a) * 3.6, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
 }
 
 export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: number): void {
   const def = CHARACTERS[p.id];
   const cx = p.x + def.w / 2;
   const feetY = p.y + def.h;
-  const bob = p.onGround && p.vx !== 0 ? Math.abs(Math.sin(time * 14)) * 2.5 : 0;
-  const squash = !p.onGround ? 1.04 : 1;
-  const bodyH = def.h * squash;
+  const walking = p.onGround && Math.abs(p.vx) > 10;
+  const bob = walking ? Math.abs(Math.sin(time * 14)) * 2.5 : 0;
+  // 挤压拉伸：上升拉长、下落微压、待机呼吸、走路轻晃
+  let squash = 1;
+  if (!p.onGround) squash = p.vy < -80 ? 1.07 : p.vy > 260 ? 0.96 : 1.02;
+  else if (walking) squash = 1 + Math.sin(time * 14) * 0.02;
+  else squash = 1 + Math.sin(time * 2.4 + (p.id === "bubu" ? 1.3 : 0)) * 0.018;
+  const bodyH = def.h;
   const bodyY = feetY - bodyH - bob;
   const cy = bodyY + bodyH / 2;
 
+  // 脚下影子
   ctx.save();
+  ctx.fillStyle = "rgba(90,50,30,0.22)";
+  ctx.beginPath();
+  ctx.ellipse(cx, feetY + 3, def.w * 0.42, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(cx, feetY);
+  ctx.scale(2 - squash > 1.08 ? 0.94 : 1 / Math.sqrt(squash), squash);
+  ctx.translate(-cx, -feetY);
   ctx.lineWidth = 2.4;
   ctx.strokeStyle = def.outlineColor;
 
@@ -97,7 +255,8 @@ export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: nu
   ctx.fillStyle = def.earColor;
   for (const s of [-1, 1]) {
     ctx.beginPath();
-    ctx.ellipse(cx + s * def.w * 0.24, feetY - 3 - bob * 0.4, def.w * 0.17, 4.5, 0, 0, Math.PI * 2);
+    const swing = walking ? Math.sin(time * 14) * s * 4 : 0;
+    ctx.ellipse(cx + s * def.w * 0.24 + swing, feetY - 3 - bob * 0.4, def.w * 0.17, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -251,14 +410,16 @@ export function drawPool(ctx: CanvasRenderingContext2D, pool: Pool, time: number
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+  ctx.fillStyle = "rgba(255,255,255,0.82)";
+  const labelW = colors.label.length * 12 + 12;
+  roundRect(ctx, { x: rect.x + rect.w / 2 - labelW / 2, y: rect.y - 19, w: labelW, h: 16 }, 8);
+  ctx.fill();
   ctx.font = "bold 11px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillStyle = "#fff";
-  ctx.strokeStyle = "rgba(0,0,0,0.55)";
-  ctx.lineWidth = 3;
+  ctx.fillStyle = "#6e4a26";
+  ctx.textAlign = "center";
   const lx = rect.x + rect.w / 2;
-  ctx.strokeText(colors.label, lx, rect.y - 5);
-  ctx.fillText(colors.label, lx, rect.y - 5);
+  ctx.fillText(colors.label, lx, rect.y - 7);
   ctx.restore();
 }
 
