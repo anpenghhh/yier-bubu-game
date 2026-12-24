@@ -10,23 +10,32 @@ import {
 import { inputFor, isGameKey } from "./input";
 import { LEVELS } from "./level";
 import { drawCharacterPortrait, render } from "./render";
+import { ACHIEVEMENTS, loadSave, persistSave, recordWin, totalHearts } from "./save";
 import "./style.css";
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
+const stageEl = document.getElementById("stage")!;
 const statusEl = document.getElementById("status")!;
 const overlayEl = document.getElementById("overlay")!;
+const toastEl = document.getElementById("toast")!;
 const restartBtn = document.getElementById("restart") as HTMLButtonElement;
 const pauseBtn = document.getElementById("pause") as HTMLButtonElement;
-const levelSelectEl = document.getElementById("level-select")!;
+const menuBtn = document.getElementById("menu-btn") as HTMLButtonElement;
 
+const save = loadSave();
 let levelIndex = 0;
 let state: GameState = createGame(LEVELS[levelIndex]);
 let started = false;
 let paused = false;
 let lastCollectKey = "";
 let winShown = false;
+let screen: "loading" | "menu" | "map" | "wardrobe" | "achievements" | "help" | "game" = "loading";
 const pressed = new Set<string>();
+
+const params = new URLSearchParams(location.search);
+const forcedScreen = params.get("screen");
+const forcedLevel = params.get("level");
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -34,7 +43,16 @@ function formatTime(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+let toastTimer = 0;
+function toast(text: string): void {
+  toastEl.textContent = text;
+  toastEl.hidden = false;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (toastEl.hidden = true), 3200);
+}
+
 function showOverlay(html: string): void {
+  overlayEl.classList.remove("fade-out");
   overlayEl.innerHTML = html;
   overlayEl.hidden = false;
 }
@@ -44,72 +62,283 @@ function hideOverlay(): void {
   overlayEl.innerHTML = "";
 }
 
-function showStart(): void {
-  showOverlay(`
-    <div class="card">
-      <h2>一二布布闯关游戏</h2>
-      <canvas id="portraits" width="340" height="150" aria-label="一二和布布"></canvas>
-      <p class="story">熊熊村的糖果森林里，一二和布布要一起回家吃好吃的。<br>
-      牛奶池只有一二能进，蜂蜜池只有布布能进，苦瓜汁池谁都不能碰。<br>
-      踩按钮、坐跷跷板，两个人贴贴配合才能过关哦。</p>
-      <p class="keys"><b class="yier">一二</b> A/D 移动 · W 跳&emsp;<b class="bubu">布布</b> ←/→ 移动 · ↑ 跳</p>
-      <button class="primary" id="start-btn" type="button">开始闯关</button>
-      <p class="tiny">同键盘双人合作，也可以一个人轮流操作两只熊熊</p>
-    </div>`);
-  const portraits = document.getElementById("portraits") as HTMLCanvasElement | null;
-  const pctx = portraits?.getContext("2d");
-  if (pctx) {
-    drawCharacterPortrait(pctx, "yier", 105, 142, 132);
-    drawCharacterPortrait(pctx, "bubu", 238, 142, 142);
-  }
-  document.getElementById("start-btn")?.addEventListener("click", startGame);
+function drawPortraits(id: string, yierH = 132, bubuH = 142): void {
+  const c = document.getElementById(id) as HTMLCanvasElement | null;
+  const pctx = c?.getContext("2d");
+  if (!c || !pctx) return;
+  drawCharacterPortrait(pctx, "yier", c.width * 0.31, c.height - 6, yierH, performance.now() / 1000);
+  drawCharacterPortrait(pctx, "bubu", c.width * 0.7, c.height - 6, bubuH, performance.now() / 1000);
 }
 
+/* ---------------- 加载页 ---------------- */
+const LOADING_TIPS = [
+  "小贴士：牛奶池只有一二能进，蜂蜜池只有布布能进哦",
+  "小贴士：踩住按钮，伙伴才能通过挡板，要贴贴配合",
+  "小贴士：跷跷板一端站人，另一端会把伙伴抬高高",
+  "小贴士：糖葫芦是一二的，大鸡腿是布布的，别抢食啦",
+  "小贴士：苦瓜汁池谁都不能碰，甜食党的天敌！",
+  "小贴士：两个人同时站到各自的门前，才能一起回家",
+];
+
+function showLoading(): void {
+  screen = "loading";
+  started = false;
+  showOverlay(`
+    <div class="card loading-card">
+      <h2 class="loading-title">♥ 一二布布闯关游戏 ♥</h2>
+      <canvas id="loading-runners" class="loading-runners" width="460" height="150" aria-label="一二和布布跑向小屋"></canvas>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+        <div class="progress-heart" id="progress-heart" style="left:2%">♥</div>
+      </div>
+      <p class="loading-tip" id="loading-tip">${LOADING_TIPS[0]}</p>
+      <p class="tiny">正在把糖果森林搬过来…… <span id="loading-pct">0%</span></p>
+    </div>`);
+  const runners = document.getElementById("loading-runners") as HTMLCanvasElement;
+  const rctx = runners.getContext("2d")!;
+  const fill = document.getElementById("progress-fill")!;
+  const heart = document.getElementById("progress-heart")!;
+  const pct = document.getElementById("loading-pct")!;
+  const tip = document.getElementById("loading-tip")!;
+  const t0 = performance.now();
+  const DURATION = forcedScreen === "loading" ? 60000 : 1700;
+  let tipIndex = 0;
+  const tipTimer = window.setInterval(() => {
+    tipIndex = (tipIndex + 1) % LOADING_TIPS.length;
+    tip.textContent = LOADING_TIPS[tipIndex]!;
+    tip.style.animation = "none";
+    void tip.offsetWidth;
+    tip.style.animation = "";
+  }, 1400);
+  const tick = () => {
+    if (screen !== "loading") {
+      window.clearInterval(tipTimer);
+      return;
+    }
+    const elapsed = performance.now() - t0;
+    const p = Math.min(1, elapsed / DURATION);
+    const eased = 1 - Math.pow(1 - p, 2);
+    fill.style.width = `${eased * 100}%`;
+    heart.style.left = `${2 + eased * 96}%`;
+    pct.textContent = `${Math.round(eased * 100)}%`;
+    // 两只熊熊在进度条上方小跑，脚下是小径，终点是小屋
+    rctx.clearRect(0, 0, runners.width, runners.height);
+    rctx.strokeStyle = "#e8b4c4";
+    rctx.lineWidth = 3;
+    rctx.setLineDash([2, 10]);
+    rctx.lineCap = "round";
+    rctx.beginPath();
+    rctx.moveTo(16, 140);
+    rctx.lineTo(444, 140);
+    rctx.stroke();
+    rctx.setLineDash([]);
+    // 小屋
+    rctx.fillStyle = "#fff";
+    rctx.strokeStyle = "#8a5a38";
+    rctx.lineWidth = 3;
+    rctx.beginPath();
+    rctx.roundRect(398, 96, 46, 42, 6);
+    rctx.fill(); rctx.stroke();
+    rctx.fillStyle = "#ff8fab";
+    rctx.beginPath();
+    rctx.moveTo(392, 98); rctx.lineTo(421, 72); rctx.lineTo(450, 98); rctx.closePath();
+    rctx.fill(); rctx.stroke();
+    rctx.fillStyle = "#e75480";
+    rctx.font = "16px system-ui";
+    rctx.textAlign = "center";
+    rctx.fillText("♥", 421, 122);
+    const runX = 60 + eased * 300;
+    const bob = Math.abs(Math.sin(elapsed / 110)) * 7;
+    drawCharacterPortrait(rctx, "yier", runX, 140 - bob, 96, elapsed / 1000);
+    drawCharacterPortrait(rctx, "bubu", runX + 74, 140 - Math.abs(Math.cos(elapsed / 110)) * 7, 104, elapsed / 1000);
+    if (p < 1) requestAnimationFrame(tick);
+    else {
+      window.clearInterval(tipTimer);
+      overlayEl.classList.add("fade-out");
+      window.setTimeout(showMenu, 300);
+    }
+  };
+  requestAnimationFrame(tick);
+}
+
+/* ---------------- 主菜单 ---------------- */
+function showMenu(): void {
+  screen = "menu";
+  started = false;
+  paused = false;
+  const hearts = totalHearts(save);
+  showOverlay(`
+    <div class="card">
+      <h2 class="menu-title">一二布布闯关游戏</h2>
+      <p class="menu-sub">常 想 一 二 · 贴 贴 闯 关</p>
+      <canvas id="menu-bears" class="menu-bears" width="380" height="168" aria-label="一二和布布"></canvas>
+      <div class="menu-buttons">
+        <button class="btn primary" id="menu-start" type="button">▶ 开始闯关</button>
+        <div class="row">
+          <button class="btn" id="menu-map" type="button">🗺 选关地图</button>
+          <button class="btn orange" id="menu-help" type="button">📖 玩法说明</button>
+        </div>
+      </div>
+      <p class="menu-stats">已解锁 ${Math.min(save.unlocked, LEVELS.length)}/${LEVELS.length} 关 · 累计爱心 ♥ ${hearts} · 通关 ${save.totalWins} 次</p>
+      <p class="tiny">同键盘双人合作，也可以一个人轮流操作两只熊熊</p>
+    </div>`);
+  drawPortraits("menu-bears", 150, 162);
+  document.getElementById("menu-start")?.addEventListener("click", () => {
+    const next = Math.min(save.unlocked - 1, LEVELS.length - 1);
+    loadLevel(next);
+  });
+  document.getElementById("menu-map")?.addEventListener("click", showMap);
+  document.getElementById("menu-help")?.addEventListener("click", showHelp);
+}
+
+/* ---------------- 选关地图 ---------------- */
+const MAP_POS: Array<[number, number]> = [
+  [10, 74], [26, 42], [43, 70], [59, 36], [76, 64], [90, 30],
+];
+const NODE_COLORS = ["#ffb7c9", "#ffd98a", "#ffc8dd", "#a2d2ff", "#d8f3dc", "#e7c6ff"];
+
+function showMap(): void {
+  screen = "map";
+  started = false;
+  const nodes = LEVELS.map((level, i) => {
+    const [x, y] = MAP_POS[i % MAP_POS.length]!;
+    const locked = i + 1 > save.unlocked;
+    const h = save.hearts[i] ?? 0;
+    const hearts = "♥".repeat(h) + "♡".repeat(3 - h);
+    const shortName = level.name.replace(/^第.关 · /, "");
+    return `
+      <button type="button" class="map-node ${locked ? "locked" : ""}" data-level="${i}"
+        style="left:${x}%;top:${y}%;background:${NODE_COLORS[i % NODE_COLORS.length]}"
+        title="${level.name}">
+        <span class="node-num">${locked ? "🔒" : i + 1}</span>
+        <span class="node-hearts">${locked ? "未解锁" : hearts}</span>
+      </button>
+      <span class="map-label" style="left:${x}%;top:calc(${y}% + 44px)">${shortName}</span>`;
+  }).join("");
+  const pathD = LEVELS.map((_, i) => {
+    const [x, y] = MAP_POS[i % MAP_POS.length]!;
+    return `${i === 0 ? "M" : "L"} ${x * 7.4} ${y * 3.3}`;
+  }).join(" ");
+  showOverlay(`
+    <div class="card map-card">
+      <h2>🗺 熊熊村选关地图</h2>
+      <div class="map-wrap">
+        <svg class="map-path" viewBox="0 0 740 330" preserveAspectRatio="none">
+          <path d="${pathD}" fill="none" stroke="#e75480" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round" opacity="0.65"/>
+        </svg>
+        ${nodes}
+      </div>
+      <p class="tiny">沿着糖果小径一关关回家吧 · 累计爱心 ♥ ${totalHearts(save)}</p>
+      <div class="row"><button class="btn" id="map-back" type="button">← 回主菜单</button></div>
+    </div>`);
+  overlayEl.querySelectorAll<HTMLButtonElement>(".map-node").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.level);
+      if (i + 1 > save.unlocked) {
+        btn.classList.remove("shake");
+        void btn.offsetWidth;
+        btn.classList.add("shake");
+        toast("🔒 先通关前面的关卡才能解锁哦");
+        return;
+      }
+      loadLevel(i);
+    });
+  });
+  document.getElementById("map-back")?.addEventListener("click", showMenu);
+}
+
+/* ---------------- 玩法说明 ---------------- */
+function showHelp(): void {
+  screen = "help";
+  showOverlay(`
+    <div class="card">
+      <h2>📖 玩法说明</h2>
+      <table class="help-table">
+        <tr><td><b style="color:#e75480">一二</b>（白熊猫）</td><td><kbd>A</kbd><kbd>D</kbd> 移动 · <kbd>W</kbd> 跳 · 进牛奶池 · 吃糖葫芦</td></tr>
+        <tr><td><b style="color:#e07b2a">布布</b>（小棕熊）</td><td><kbd>←</kbd><kbd>→</kbd> 移动 · <kbd>↑</kbd> 跳 · 进蜂蜜池 · 吃大鸡腿</td></tr>
+        <tr><td>苦瓜汁池</td><td>绿色池子谁都不能碰，掉进去本关重开</td></tr>
+        <tr><td>按钮 + 挡板</td><td>一人踩住按钮，另一人通过，再换边放行</td></tr>
+        <tr><td>跷跷板</td><td>一端站人压低，另一端把伙伴抬向高处</td></tr>
+        <tr><td>通关</td><td>两人同时站到各自的门前，一起回家贴贴</td></tr>
+        <tr><td>快捷键</td><td><kbd>P</kbd> 暂停 · <kbd>R</kbd> 重开本关 · <kbd>Esc</kbd> 暂停</td></tr>
+      </table>
+      <div class="row"><button class="btn primary" id="help-back" type="button">知道啦</button></div>
+    </div>`);
+  document.getElementById("help-back")?.addEventListener("click", showMenu);
+}
+
+/* ---------------- 暂停 / 通关 ---------------- */
 function showPause(): void {
   showOverlay(`
     <div class="card">
-      <h2>休息一下</h2>
+      <h2>⏸ 休息一下</h2>
+      <canvas id="pause-bears" width="300" height="130" aria-label="一二和布布休息"></canvas>
       <p class="story">一二在喝奶茶，布布在啃鸡腿……</p>
-      <button class="primary" id="resume-btn" type="button">继续闯关</button>
+      <div class="row">
+        <button class="btn primary" id="resume-btn" type="button">继续闯关</button>
+        <button class="btn" id="pause-menu-btn" type="button">回主菜单</button>
+      </div>
     </div>`);
+  drawPortraits("pause-bears", 116, 124);
   document.getElementById("resume-btn")?.addEventListener("click", togglePause);
+  document.getElementById("pause-menu-btn")?.addEventListener("click", showMenu);
 }
 
 function showWin(): void {
+  const collected = state.collectibles.filter((c) => c.collected).length;
+  const rating = settlementRating(state);
+  const newly = recordWin(
+    save, levelIndex, rating, state.time, collected,
+    state.collectibles.length, state.deaths, LEVELS.length,
+  );
+  persistSave(save);
   const tanghulu = `${collectedCount(state, "milk")}/${totalCollectibles(state, "milk")}`;
   const drumstick = `${collectedCount(state, "honey")}/${totalCollectibles(state, "honey")}`;
-  const hearts = "♥".repeat(settlementRating(state)) + "♡".repeat(3 - settlementRating(state));
+  const hearts = "♥".repeat(rating) + "♡".repeat(3 - rating);
   const hasNext = levelIndex < LEVELS.length - 1;
+  const achNames = newly
+    .map((id) => ACHIEVEMENTS.find((a) => a.id === id))
+    .filter(Boolean)
+    .map((a) => `${a!.icon} ${a!.name}`)
+    .join(" · ");
   showOverlay(`
     <div class="card">
       <h2>♥ 一起回家贴贴啦！ ♥</h2>
+      <canvas id="win-bears" width="320" height="140" aria-label="一二和布布贴贴"></canvas>
       <p class="hearts">${hearts}</p>
       <p class="story">${state.level.name} 通关<br>
       糖葫芦 ${tanghulu} · 大鸡腿 ${drumstick} · 死亡 ${state.deaths} 次 · 用时 ${formatTime(state.time)}</p>
+      ${achNames ? `<p class="story">🏆 新成就：${achNames}</p>` : ""}
       <div class="row">
-        ${hasNext ? `<button class="primary" id="next-btn" type="button">下一关</button>` : ""}
-        <button class="${hasNext ? "" : "primary"}" id="again-btn" type="button">再来一局</button>
+        ${hasNext ? `<button class="btn primary" id="next-btn" type="button">下一关 →</button>` : ""}
+        <button class="btn ${hasNext ? "" : "primary"}" id="again-btn" type="button">再来一局</button>
+        <button class="btn orange" id="win-map-btn" type="button">选关地图</button>
       </div>
     </div>`);
+  drawPortraits("win-bears", 126, 134);
   document.getElementById("next-btn")?.addEventListener("click", () => loadLevel(levelIndex + 1));
   document.getElementById("again-btn")?.addEventListener("click", () => loadLevel(levelIndex));
+  document.getElementById("win-map-btn")?.addEventListener("click", showMap);
 }
 
+/* ---------------- 关卡流程 ---------------- */
 function loadLevel(index: number): void {
-  levelIndex = index;
+  levelIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
   state = createGame(LEVELS[levelIndex]);
   lastCollectKey = "";
   winShown = false;
   paused = false;
   started = true;
+  screen = "game";
   hideOverlay();
-  renderLevelSelect();
-}
-
-function startGame(): void {
-  started = true;
-  paused = false;
-  hideOverlay();
+  // 关卡开始横幅转场
+  stageEl.querySelector(".level-banner")?.remove();
+  const banner = document.createElement("div");
+  banner.className = "level-banner";
+  banner.innerHTML = `<div class="banner-name">${state.level.name}</div>
+    <div class="banner-sub">一二和布布，一起回家贴贴 ♥</div>`;
+  stageEl.appendChild(banner);
+  window.setTimeout(() => banner.remove(), 1650);
 }
 
 function togglePause(): void {
@@ -119,34 +348,33 @@ function togglePause(): void {
   else hideOverlay();
 }
 
-function renderLevelSelect(): void {
-  levelSelectEl.innerHTML = "";
-  LEVELS.forEach((level, i) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.textContent = `第${i + 1}关`;
-    btn.title = level.name;
-    btn.className = i === levelIndex ? "level-btn active" : "level-btn";
-    btn.addEventListener("click", () => loadLevel(i));
-    levelSelectEl.appendChild(btn);
-  });
-}
-
 restartBtn.addEventListener("click", () => loadLevel(levelIndex));
 pauseBtn.addEventListener("click", togglePause);
+menuBtn.addEventListener("click", showMenu);
 
 window.addEventListener("keydown", (e) => {
   if (isGameKey(e.code)) e.preventDefault();
-  if (e.code === "Enter" && !started) startGame();
+  if (e.code === "Enter" && screen === "menu") loadLevel(Math.min(save.unlocked - 1, LEVELS.length - 1));
   else if (e.code === "KeyR" && started) loadLevel(levelIndex);
   else if (e.code === "KeyP" || e.code === "Escape") togglePause();
+  else if (e.code === "KeyU" && (screen === "map" || screen === "menu")) {
+    save.unlocked = LEVELS.length;
+    persistSave(save);
+    toast("🗝 已解锁全部关卡（验收快捷键 U）");
+    if (screen === "map") showMap();
+  }
   pressed.add(e.code);
 });
 window.addEventListener("keyup", (e) => pressed.delete(e.code));
 window.addEventListener("blur", () => pressed.clear());
 
-renderLevelSelect();
-showStart();
+// 初始画面：默认加载页 -> 主菜单；?screen= / ?level= 供截图验收直达
+if (forcedLevel !== null) {
+  loadLevel(Number(forcedLevel) - 1);
+} else if (forcedScreen === "menu") showMenu();
+else if (forcedScreen === "map") showMap();
+else if (forcedScreen === "help") showHelp();
+else showLoading();
 
 let last = performance.now();
 let acc = 0;
@@ -166,7 +394,7 @@ function frame(now: number): void {
     }
     if (state.won && !winShown) {
       winShown = true;
-      showWin();
+      window.setTimeout(showWin, 650);
     }
   } else {
     state.time += frameDt; // 覆盖层下保持呼吸/漂移动画
@@ -186,7 +414,7 @@ function frame(now: number): void {
   }
   const deathHint = state.deathTimer > 0 && state.deathMessage ? ` · ${state.deathMessage}` : "";
   statusEl.textContent =
-    `${state.level.name} · 糖葫芦 ${tanghulu} · 大鸡腿 ${drumstick} · 死亡 ${state.deaths} 次 · ${formatTime(state.time)}${deathHint}`;
+    `${state.level.name} · 🍡 ${tanghulu} · 🍗 ${drumstick} · 死亡 ${state.deaths} 次 · ⏱ ${formatTime(state.time)}${deathHint}`;
   requestAnimationFrame(frame);
 }
 

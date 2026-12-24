@@ -3,26 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>一二布布闯关游戏</title>
+    <title>一二布布闯关游戏 · 常想一二，贴贴闯关</title>
+    <meta name="description" content="一二和布布的双人合作闯关小游戏：牛奶池、蜂蜜池、糖葫芦、大鸡腿，一起回家贴贴。" />
   </head>
   <body>
     <main class="page">
       <header class="topbar">
-        <h1>一二布布闯关游戏 <small class="subtitle">常想一二，贴贴闯关</small></h1>
+        <h1><span class="logo-heart">♥</span> 一二布布闯关游戏 <small class="subtitle">常想一二，贴贴闯关</small></h1>
         <div class="controls">
-          <span class="hint"><b class="yier">一二</b> A/D 移动 · W 跳</span>
-          <span class="hint"><b class="bubu">布布</b> ←/→ 移动 · ↑ 跳</span>
-          <span class="level-select" id="level-select"></span>
-          <button id="pause" type="button">暂停 (P)</button>
-          <button id="restart" type="button">重新开始 (R)</button>
+          <span class="hint yier-hint"><b>一二</b> A/D 移动 · W 跳</span>
+          <span class="hint bubu-hint"><b>布布</b> ←/→ 移动 · ↑ 跳</span>
+          <button id="menu-btn" type="button">🏡 主菜单</button>
+          <button id="pause" type="button">⏸ 暂停 (P)</button>
+          <button id="restart" type="button">↻ 重开 (R)</button>
         </div>
       </header>
-      <div class="stage">
+      <div class="stage" id="stage">
         <canvas id="game" width="960" height="640"></canvas>
         <div id="overlay" class="overlay"></div>
+        <div id="toast" class="toast" hidden></div>
       </div>
       <footer class="statusbar">
-        <span id="status"></span>
+        <span id="status" class="status-pill"></span>
         <span class="rules">牛奶池只有一二能进 · 蜂蜜池只有布布能进 · 苦瓜汁池都不能碰 · 两人同时站到各自的门前，一起回家贴贴</span>
       </footer>
     </main>
