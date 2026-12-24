@@ -364,16 +364,18 @@ export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: nu
 
   ctx.restore();
 
-  // 名字 + 元素色小标，方便区分谁是谁
+  // 名字牌（白底深字，浅色背景上也看得清）
   ctx.save();
-  ctx.font = "bold 13px system-ui, sans-serif";
+  ctx.font = "bold 12px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillStyle = def.accentColor;
-  ctx.strokeStyle = "rgba(0,0,0,0.55)";
-  ctx.lineWidth = 3;
-  const label = def.name;
-  ctx.strokeText(label, cx, bodyY - 10);
-  ctx.fillText(label, cx, bodyY - 10);
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
+  roundRect(ctx, { x: cx - 17, y: bodyY - 24, w: 34, h: 17 }, 8);
+  ctx.fill();
+  ctx.strokeStyle = def.accentColor;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = "#5a3d28";
+  ctx.fillText(def.name, cx, bodyY - 11);
   ctx.restore();
 }
 
@@ -470,17 +472,20 @@ export function drawCollectible(
     ctx.beginPath();
     ctx.ellipse(-3.5, -8, 3.5, 5, -0.4, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#f3ead8";
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#fff8ec";
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(0, 6);
-    ctx.lineTo(0, 15);
+    ctx.moveTo(0, 4);
+    ctx.lineTo(0, 17);
     ctx.stroke();
-    ctx.fillStyle = "#f3ead8";
-    for (const dx of [-3.5, 3.5]) {
+    ctx.fillStyle = "#fff8ec";
+    ctx.strokeStyle = "rgba(0,0,0,0.25)";
+    ctx.lineWidth = 1;
+    for (const dx of [-4, 4]) {
       ctx.beginPath();
-      ctx.arc(dx, 16, 3.5, 0, Math.PI * 2);
+      ctx.arc(dx, 18, 4.2, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
     }
   }
   ctx.restore();
@@ -545,13 +550,16 @@ export function drawDoor(
     ctx.fill();
   }
   // 门楣名字
-  ctx.font = "bold 14px system-ui, sans-serif";
+  ctx.font = "bold 13px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillStyle = "#fff";
-  ctx.strokeStyle = "rgba(0,0,0,0.6)";
-  ctx.lineWidth = 3;
-  ctx.strokeText(def.name, rect.x + rect.w / 2, rect.y - 14);
-  ctx.fillText(def.name, rect.x + rect.w / 2, rect.y - 14);
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  roundRect(ctx, { x: rect.x + rect.w / 2 - 18, y: rect.y - 30, w: 36, h: 18 }, 9);
+  ctx.fill();
+  ctx.strokeStyle = def.accentColor;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = "#5a3d28";
+  ctx.fillText(def.name, rect.x + rect.w / 2, rect.y - 17);
   ctx.restore();
 }
 
