@@ -215,3 +215,26 @@ kbd {
   0% { opacity: 0; transform: scale(.92); } 18% { opacity: 1; transform: scale(1); }
   78% { opacity: 1; } 100% { opacity: 0; transform: scale(1.03); }
 }
+
+/* ---------- 触屏双人按键（触屏设备或 ?touch=1 时显示） ---------- */
+.touch-controls {
+  position: absolute; left: 0; right: 0; bottom: 10px; z-index: 3;
+  display: none; justify-content: space-between; padding: 0 14px; pointer-events: none;
+}
+@media (pointer: coarse) { .touch-controls { display: flex; } }
+.touch-controls.force { display: flex; }
+.touch-group { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.touch-name {
+  font-weight: 700; font-size: 13px; background: rgba(255,255,255,0.85);
+  padding: 3px 9px; border-radius: 999px;
+}
+.yier-touch .touch-name { color: #e75480; }
+.bubu-touch .touch-name { color: #e07b2a; }
+.touch-group button {
+  width: 54px; height: 54px; border-radius: 50%; font: inherit; font-size: 17px; font-weight: 700;
+  border: 2px solid rgba(255,255,255,0.9); color: #6e2438; cursor: pointer;
+  background: rgba(255, 183, 201, 0.72); backdrop-filter: blur(2px);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.bubu-touch button { background: rgba(255, 217, 138, 0.78); color: #7a4416; }
+.touch-group button:active { transform: scale(0.92); filter: brightness(1.1); }

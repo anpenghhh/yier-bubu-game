@@ -488,6 +488,27 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => pressed.delete(e.code));
 window.addEventListener("blur", () => pressed.clear());
 
+// 触屏按键：按下等同键盘按下对应键码，双人可同时按
+const touchEl = document.getElementById("touch-controls")!;
+if (params.get("touch")) touchEl.classList.add("force");
+touchEl.querySelectorAll<HTMLButtonElement>("button[data-code]").forEach((btn) => {
+  const code = btn.dataset.code!;
+  const down = (e: PointerEvent) => {
+    e.preventDefault();
+    audio.ensure();
+    pressed.add(code);
+  };
+  const up = (e: PointerEvent) => {
+    e.preventDefault();
+    pressed.delete(code);
+  };
+  btn.addEventListener("pointerdown", down);
+  btn.addEventListener("pointerup", up);
+  btn.addEventListener("pointercancel", up);
+  btn.addEventListener("pointerleave", up);
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+});
+
 // 初始画面：默认加载页 -> 主菜单；?screen= / ?level= 供截图验收直达
 if (forcedLevel !== null) {
   loadLevel(Number(forcedLevel) - 1);

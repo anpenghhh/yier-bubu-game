@@ -23,6 +23,20 @@
         <canvas id="game" width="960" height="640"></canvas>
         <div id="overlay" class="overlay"></div>
         <div id="toast" class="toast" hidden></div>
+        <div class="touch-controls" id="touch-controls" aria-label="触屏操作">
+          <div class="touch-group yier-touch">
+            <span class="touch-name">一二</span>
+            <button type="button" data-code="KeyA">◀</button>
+            <button type="button" data-code="KeyW">跳</button>
+            <button type="button" data-code="KeyD">▶</button>
+          </div>
+          <div class="touch-group bubu-touch">
+            <span class="touch-name">布布</span>
+            <button type="button" data-code="ArrowLeft">◀</button>
+            <button type="button" data-code="ArrowUp">跳</button>
+            <button type="button" data-code="ArrowRight">▶</button>
+          </div>
+        </div>
       </div>
       <footer class="statusbar">
         <span id="status" class="status-pill"></span>
