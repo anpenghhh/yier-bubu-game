@@ -1,7 +1,7 @@
 import { CHARACTERS } from "./characters";
 import { WORLD_H, WORLD_W } from "./constants";
-import { isBarrierOpen, isButtonPressed, isInDoor, type GameState, type Player } from "./game";
-import type { Barrier, ButtonSwitch, Pool, Seesaw } from "./level";
+import { isBarrierOpen, isButtonPressed, isInDoor, moverRect, type GameState, type Player } from "./game";
+import type { Barrier, ButtonSwitch, Lever, LevelTheme, Mover, Pool, Seesaw, Spring } from "./level";
 import type { CharacterId } from "./types";
 import type { Rect } from "./types";
 
@@ -38,7 +38,7 @@ function drawHeart(
 export function drawBackground(
   ctx: CanvasRenderingContext2D,
   time: number,
-  theme: "forest" | "sunset" = "forest",
+  theme: LevelTheme = "forest",
 ): void {
   const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
   if (theme === "forest") {
@@ -889,9 +889,99 @@ export function drawSeesaw(
   ctx.restore();
 }
 
+
+/** 棉花糖蹦床：粉白云朵垫 + 爱心，踩上去弹高高。 */
+export function drawSpring(ctx: CanvasRenderingContext2D, spring: Spring, time: number): void {
+  const { rect } = spring;
+  const squash = 1 + Math.sin(time * 5 + rect.x) * 0.06;
+  ctx.save();
+  ctx.translate(rect.x + rect.w / 2, rect.y + rect.h);
+  ctx.scale(1, squash);
+  ctx.fillStyle = "#ffb7c9";
+  ctx.strokeStyle = "#e75480";
+  ctx.lineWidth = 2.5;
+  for (const [dx, r] of [[-rect.w / 3, 13], [0, 16], [rect.w / 3, 13]] as const) {
+    ctx.beginPath();
+    ctx.arc(dx, -8, r, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.ellipse(0, -12, rect.w / 2.6, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  drawHeart(ctx, 0, -14, 6, "#ff7096");
+  ctx.restore();
+}
+
+/** 云朵移动平台：白云垫 + 方向小箭头。 */
+export function drawMover(ctx: CanvasRenderingContext2D, mover: Mover, time: number): void {
+  const rect = moverRect(mover, time);
+  ctx.save();
+  ctx.fillStyle = "rgba(255,255,255,0.95)";
+  ctx.strokeStyle = "#a2d2ff";
+  ctx.lineWidth = 2.5;
+  for (let x = rect.x + 16; x < rect.x + rect.w; x += 26) {
+    ctx.beginPath();
+    ctx.arc(x, rect.y + 8, 15, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = "#fff";
+  roundRect(ctx, { x: rect.x, y: rect.y, w: rect.w, h: 12 }, 6);
+  ctx.fill();
+  ctx.strokeStyle = "#74b9e8";
+  ctx.stroke();
+  ctx.fillStyle = "#74b9e8";
+  ctx.font = "bold 12px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(mover.axis === "x" ? "⇄ 云朵电梯" : "⇅ 云朵电梯", rect.x + rect.w / 2, rect.y + 10);
+  ctx.restore();
+}
+
+/** 拉杆：木座 + 杆 + 爱心把手，扳开后把手倒向另一边并发光。 */
+export function drawLever(ctx: CanvasRenderingContext2D, lever: Lever, on: boolean, time: number): void {
+  const def = CHARACTERS[lever.owner];
+  ctx.save();
+  ctx.fillStyle = "#8a5a38";
+  ctx.strokeStyle = "#5a3d28";
+  ctx.lineWidth = 2;
+  roundRect(ctx, { x: lever.x - 18, y: lever.feetY - 12, w: 36, h: 12 }, 5);
+  ctx.fill(); ctx.stroke();
+  const angle = (on ? 0.75 : -0.75) + Math.sin(time * 2.4) * 0.03;
+  const tipX = lever.x + Math.sin(angle) * 40;
+  const tipY = lever.feetY - 12 - Math.cos(angle) * 40;
+  ctx.strokeStyle = "#5a3d28";
+  ctx.lineWidth = 6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(lever.x, lever.feetY - 10);
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+  if (on) {
+    ctx.fillStyle = "rgba(255,217,61,0.4)";
+    ctx.beginPath(); ctx.arc(tipX, tipY, 17 + Math.sin(time * 6) * 3, 0, Math.PI * 2); ctx.fill();
+  }
+  drawHeart(ctx, tipX, tipY, 11, def.accentColor);
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
+  roundRect(ctx, { x: lever.x - 21, y: lever.feetY - 78, w: 42, h: 17 }, 8);
+  ctx.fill();
+  ctx.strokeStyle = def.accentColor;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = "#5a3d28";
+  ctx.font = "bold 11px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(on ? "已开" : "拉杆", lever.x, lever.feetY - 65);
+  ctx.restore();
+}
+
 export function render(ctx: CanvasRenderingContext2D, state: GameState, outfits: Record<CharacterId, string> = { yier: "classic", bubu: "classic" }): void {
   drawBackground(ctx, state.time, state.level.theme);
   for (const platform of state.level.platforms) drawPlatform(ctx, platform);
+  for (const mover of state.level.movers ?? []) drawMover(ctx, mover, state.time);
+  for (const spring of state.level.springs ?? []) drawSpring(ctx, spring, state.time);
+  for (const lever of state.level.levers ?? []) {
+    drawLever(ctx, lever, Boolean(state.leverOn[lever.barrierId]), state.time);
+  }
   for (const pool of state.level.pools) drawPool(ctx, pool, state.time);
   for (const barrier of state.level.barriers) {
     drawBarrier(ctx, barrier, state.barrierAmounts[barrier.id] ?? (isBarrierOpen(state, barrier.id) ? 1 : 0), state.time);

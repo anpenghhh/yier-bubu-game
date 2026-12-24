@@ -1,6 +1,6 @@
 import { CHARACTERS, CHARACTER_IDS } from "./characters";
 import { GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED, MOVE_SPEED, WORLD_H, WORLD_W } from "./constants";
-import { LEVEL1, type Collectible, type Level, type PoolKind, type Seesaw } from "./level";
+import { LEVEL1, type Collectible, type Level, type Mover, type PoolKind, type Seesaw } from "./level";
 import {
   rectsOverlap,
   type CharacterId,
@@ -28,6 +28,8 @@ export interface Player {
   landTimer: number;
   /** 吃到好吃的开心表情计时（秒） */
   happyTimer: number;
+  /** 蹦床弹射保护期：期间不截断上升速度 */
+  springGrace: number;
 }
 
 export interface Particle {
@@ -67,6 +69,12 @@ export interface GameState {
   deathTimer: number;
   /** 已运行的模拟时间（秒） */
   time: number;
+  /** 拉杆开关状态（barrierId -> 是否扳开） */
+  leverOn: Record<string, boolean>;
+  /** 正在接触的拉杆键（防站着反复扳） */
+  leverTouching: Set<string>;
+  /** 本帧事件（音效/UI 消费后清空） */
+  events: string[];
 }
 
 export function playerRect(p: Player): Rect {
@@ -91,6 +99,7 @@ export function createPlayer(id: CharacterId, x: number, feetY: number): Player 
     seesawIndex: -1,
     landTimer: 0,
     happyTimer: 0,
+    springGrace: 0,
   };
 }
 
@@ -113,6 +122,9 @@ export function createGame(level: Level = LEVEL1): GameState {
     lastDeath: null,
     deathTimer: 0,
     time: 0,
+    leverOn: {},
+    leverTouching: new Set(),
+    events: [],
   };
   updateMechanisms(state);
   return state;
@@ -130,13 +142,23 @@ export function isBarrierOpen(state: GameState, barrierId: string): boolean {
   return state.openBarriers.includes(barrierId);
 }
 
-/** 挡板打开条件：任一关联按钮被踩住（松开即关闭）。 */
+/** 挡板打开条件：任一关联按钮被踩住，或关联拉杆被扳开（保持）。 */
 export function updateMechanisms(state: GameState): void {
   state.openBarriers = state.level.barriers
-    .filter((b) =>
-      state.level.buttons.some((btn) => btn.barrierId === b.id && isButtonPressed(state, btn)),
+    .filter(
+      (b) =>
+        state.leverOn[b.id] ||
+        state.level.buttons.some((btn) => btn.barrierId === b.id && isButtonPressed(state, btn)),
     )
     .map((b) => b.id);
+}
+
+/** 云朵移动平台在 t 时刻的碰撞盒（正弦往复，确定性，方便测试）。 */
+export function moverRect(mover: Mover, time: number): Rect {
+  const offset = Math.sin(time * mover.speed + mover.phase) * mover.range;
+  return mover.axis === "x"
+    ? { ...mover.rect, x: mover.rect.x + offset }
+    : { ...mover.rect, y: mover.rect.y + offset };
 }
 
 let particleSeed = 1;
@@ -215,6 +237,7 @@ function resetRun(state: GameState, deadId: CharacterId, poolKind: PoolKind): vo
     16,
   );
   state.deaths += 1;
+  state.events.push("death");
   state.lastDeath = deadId;
   state.deathTimer = 2.6;
   const name = CHARACTERS[deadId].name;
@@ -228,6 +251,8 @@ function resetRun(state: GameState, deadId: CharacterId, poolKind: PoolKind): vo
   for (const g of state.collectibles) g.collected = false;
   state.won = false;
   state.seesawTilts = state.level.seesaws.map(() => 0);
+  state.leverOn = {};
+  state.leverTouching.clear();
   updateMechanisms(state);
 }
 
@@ -242,6 +267,7 @@ function applyRules(state: GameState): void {
       if (rectsOverlap(playerRect(p), itemRect)) {
         g.collected = true;
         p.happyTimer = 0.9;
+        state.events.push("collect");
         const isTanghulu = g.element === "milk";
         spawnParticles(
           state,
@@ -279,8 +305,9 @@ function applyRules(state: GameState): void {
   }
 
   // 双门通关：两人同时站在各自门前
-  if (isInDoor(state, "yier") && isInDoor(state, "bubu")) {
+  if (isInDoor(state, "yier") && isInDoor(state, "bubu") && !state.won) {
     state.won = true;
+    state.events.push("win");
   }
 }
 
@@ -332,6 +359,7 @@ export function updateSeesaws(state: GameState, dt: number): void {
 export function getSolids(state: GameState): Rect[] {
   return [
     ...state.level.platforms,
+    ...(state.level.movers ?? []).map((m) => moverRect(m, state.time)),
     ...state.level.barriers.filter((b) => !isBarrierOpen(state, b.id)).map((b) => b.rect),
   ];
 }
@@ -361,9 +389,11 @@ function stepPlayer(state: GameState, p: Player, input: PlayerInput, dt: number)
     p.surface = null;
     p.coyote = 0;
     p.jumpBuffer = 0;
+    state.events.push("jump");
   }
   // 松开跳跃键提前截断上升，实现可变跳高
-  if (!input.jump && p.vy < -260) p.vy = -260;
+  if (!input.jump && p.vy < -260 && p.springGrace <= 0) p.vy = -260;
+  p.springGrace = Math.max(0, p.springGrace - dt);
 
   p.vy = Math.min(p.vy + GRAVITY * dt, MAX_FALL_SPEED);
 
@@ -407,6 +437,25 @@ function stepPlayer(state: GameState, p: Player, input: PlayerInput, dt: number)
       p.vy = 0;
       p.onGround = true;
       p.surface = "platform";
+    }
+  }
+
+  // 棉花糖蹦床：下落踩中就弹高高
+  if (p.vy >= 0) {
+    for (const spring of state.level.springs ?? []) {
+      const feet = p.y + def.h;
+      const overlapX = p.x + def.w > spring.rect.x && p.x < spring.rect.x + spring.rect.w;
+      if (overlapX && feet >= spring.rect.y && feet <= spring.rect.y + 22) {
+        p.y = spring.rect.y - def.h;
+        p.vy = -spring.power;
+        p.onGround = false;
+        p.surface = null;
+        p.happyTimer = 0.7;
+        p.springGrace = 0.45;
+        state.events.push("spring");
+        spawnParticles(state, p.x + def.w / 2, spring.rect.y, "heart", ["#ffb7c9", "#ffffff"], 6);
+        break;
+      }
     }
   }
 
@@ -469,10 +518,44 @@ export function stepGame(
     }
     return; // 通关后冻结操作，按 R 重开
   }
+  // 云朵平台载人：站在上面的人随平台位移一起走
+  const movers = state.level.movers ?? [];
+  if (movers.length) {
+    const prevTime = state.time - dt;
+    for (const id of CHARACTER_IDS) {
+      const p = state.players[id];
+      if (!p.onGround) continue;
+      const feet = p.y + CHARACTERS[id].h;
+      movers.forEach((m) => {
+        const before = moverRect(m, prevTime);
+        const after = moverRect(m, state.time);
+        const standing =
+          Math.abs(feet - before.y) < 6 && p.x + CHARACTERS[id].w > before.x && p.x < before.x + before.w;
+        if (standing) {
+          p.x += after.x - before.x;
+          p.y += after.y - before.y;
+        }
+      });
+    }
+  }
   updateMechanisms(state);
   updateSeesaws(state, dt);
   for (const id of CHARACTER_IDS) {
     stepPlayer(state, state.players[id], inputs[id], dt);
+  }
+  // 拉杆：身体碰到拉杆区且本帧新进入才切换（站着不动不会反复扳）
+  for (const lever of state.level.levers ?? []) {
+    const zone: Rect = { x: lever.x - 16, y: lever.feetY - 52, w: 32, h: 52 };
+    const touching = CHARACTER_IDS.some((id) => rectsOverlap(playerRect(state.players[id]), zone));
+    const key = `${lever.barrierId}:${lever.x}`;
+    const wasTouching = state.leverTouching.has(key);
+    if (touching && !wasTouching) {
+      state.leverOn[lever.barrierId] = !state.leverOn[lever.barrierId];
+      state.events.push("lever");
+      spawnParticles(state, lever.x, lever.feetY - 44, "spark", ["#ffd93d", "#ff8fab"], 8);
+    }
+    if (touching) state.leverTouching.add(key);
+    else state.leverTouching.delete(key);
   }
   updateMechanisms(state);
   applyRules(state);

@@ -36,6 +36,33 @@ export interface Seesaw {
   maxTilt: number;
 }
 
+/** 棉花糖蹦床：踩上去弹高高 */
+export interface Spring {
+  rect: Rect;
+  /** 弹射初速 */
+  power: number;
+}
+
+/** 云朵移动平台：沿轴往复，站上去会被带着走 */
+export interface Mover {
+  rect: Rect;
+  axis: "x" | "y";
+  /** 往复幅度（像素，单侧） */
+  range: number;
+  /** 角速度 */
+  speed: number;
+  phase: number;
+}
+
+/** 拉杆：碰一次切换一次，扳开后挡板保持开启，不用有人守着 */
+export interface Lever {
+  x: number;
+  /** 底座脚底 y */
+  feetY: number;
+  barrierId: string;
+  owner: CharacterId;
+}
+
 export interface Collectible {
   /** 中心点坐标 */
   x: number;
@@ -47,15 +74,20 @@ export interface Collectible {
  * 关卡数据驱动：一屏一关（960x640），平台/池子/机关/收集物/出口都用数据描述，
  * 后续加关卡只需新增一份 Level 数据，不用改引擎。
  */
+export type LevelTheme = "forest" | "sunset" | "sakura" | "night" | "snow" | "factory";
+
 export interface Level {
   name: string;
-  theme: "forest" | "sunset";
+  theme: LevelTheme;
   spawns: Record<CharacterId, SpawnPoint>;
   platforms: Rect[];
   pools: Pool[];
   buttons: ButtonSwitch[];
   barriers: Barrier[];
   seesaws: Seesaw[];
+  springs?: Spring[];
+  movers?: Mover[];
+  levers?: Lever[];
   collectibles: Collectible[];
   doors: Record<CharacterId, Rect>;
 }
