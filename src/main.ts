@@ -1,5 +1,4 @@
 import { FIXED_DT } from "./constants";
-import { CHARACTERS } from "./characters";
 import {
   collectedCount,
   createGame,
@@ -18,6 +17,7 @@ const bannerEl = document.getElementById("banner")!;
 const restartBtn = document.getElementById("restart") as HTMLButtonElement;
 
 let state: GameState = createGame();
+let lastCollectKey = "";
 const pressed = new Set<string>();
 
 function restart(): void {
@@ -52,13 +52,19 @@ function frame(now: number): void {
   render(ctx, state);
   const tanghulu = `${collectedCount(state, "milk")}/${totalCollectibles(state, "milk")}`;
   const drumstick = `${collectedCount(state, "honey")}/${totalCollectibles(state, "honey")}`;
-  const deathHint =
-    state.deathTimer > 0 && state.lastDeath
-      ? ` · ${CHARACTERS[state.lastDeath].name}掉进池子了，本关重开`
-      : "";
+  const deathHint = state.deathTimer > 0 && state.deathMessage ? ` · ${state.deathMessage}` : "";
+  const collectKey = `${tanghulu}|${drumstick}`;
+  if (collectKey !== lastCollectKey) {
+    if (lastCollectKey !== "") {
+      statusEl.classList.remove("pop");
+      void statusEl.offsetWidth;
+      statusEl.classList.add("pop");
+    }
+    lastCollectKey = collectKey;
+  }
   statusEl.textContent = `${state.level.name} · 糖葫芦 ${tanghulu} · 大鸡腿 ${drumstick} · 死亡 ${state.deaths} 次${deathHint}`;
   if (state.won && bannerEl.hidden) {
-    bannerEl.innerHTML = `一起回家贴贴啦！<small>糖葫芦 ${tanghulu} · 大鸡腿 ${drumstick} · 死亡 ${state.deaths} 次<br>按 R 再来一局</small>`;
+    bannerEl.innerHTML = `♥ 一起回家贴贴啦！ ♥<small>糖葫芦 ${tanghulu} · 大鸡腿 ${drumstick} · 死亡 ${state.deaths} 次<br>按 R 再来一局</small>`;
     bannerEl.hidden = false;
   }
   requestAnimationFrame(frame);

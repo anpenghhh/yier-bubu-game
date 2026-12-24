@@ -24,6 +24,21 @@ export interface Player {
   /** 当前站立的表面 */
   surface: "platform" | "seesaw" | null;
   seesawIndex: number;
+  /** 落地挤压计时（秒） */
+  landTimer: number;
+}
+
+export interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  color: string;
+  kind: "heart" | "spark" | "dust" | "poof" | "text";
+  text?: string;
 }
 
 export interface CollectibleState extends Collectible {
@@ -38,6 +53,11 @@ export interface GameState {
   openBarriers: string[];
   /** 每个跷跷板的当前倾斜（表面斜率） */
   seesawTilts: number[];
+  particles: Particle[];
+  /** 挡板开合过渡进度 0~1（渲染用，碰撞仍按开关状态） */
+  barrierAmounts: Record<string, number>;
+  deathMessage: string;
+  winHeartTimer: number;
   deaths: number;
   won: boolean;
   /** 最近一次死亡的角色与提示计时（秒），给 HUD 用 */
@@ -67,6 +87,7 @@ export function createPlayer(id: CharacterId, x: number, feetY: number): Player 
     prevJump: false,
     surface: "platform",
     seesawIndex: -1,
+    landTimer: 0,
   };
 }
 
@@ -80,6 +101,10 @@ export function createGame(level: Level = LEVEL1): GameState {
     collectibles: level.collectibles.map((g) => ({ ...g, collected: false })),
     openBarriers: [],
     seesawTilts: level.seesaws.map(() => 0),
+    particles: [],
+    barrierAmounts: Object.fromEntries(level.barriers.map((b) => [b.id, 0])),
+    deathMessage: "",
+    winHeartTimer: 0,
     deaths: 0,
     won: false,
     lastDeath: null,
@@ -111,6 +136,50 @@ export function updateMechanisms(state: GameState): void {
     .map((b) => b.id);
 }
 
+let particleSeed = 1;
+function rand(): number {
+  particleSeed = (particleSeed * 16807) % 2147483647;
+  return particleSeed / 2147483647;
+}
+
+export function spawnParticles(
+  state: GameState,
+  x: number,
+  y: number,
+  kind: Particle["kind"],
+  colors: string[],
+  count: number,
+  text?: string,
+): void {
+  for (let i = 0; i < count; i++) {
+    const angle = rand() * Math.PI * 2;
+    const speed = kind === "dust" ? 30 + rand() * 60 : 50 + rand() * 130;
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - (kind === "heart" ? 70 : 30),
+      life: 0,
+      maxLife: kind === "text" ? 1.1 : 0.55 + rand() * 0.5,
+      size: kind === "heart" ? 5 + rand() * 5 : 2.5 + rand() * 3.5,
+      color: colors[i % colors.length]!,
+      kind,
+      text,
+    });
+  }
+}
+
+export function updateParticles(state: GameState, dt: number): void {
+  for (const pt of state.particles) {
+    pt.life += dt;
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vy += (pt.kind === "heart" || pt.kind === "text" ? -30 : 260) * dt;
+    pt.vx *= 1 - 1.6 * dt;
+  }
+  state.particles = state.particles.filter((pt) => pt.life < pt.maxLife);
+}
+
 /** 元素规则：牛奶池杀布布、蜂蜜池杀一二、苦瓜汁池都杀。 */
 export function poolKills(kind: PoolKind, element: ElementKind): boolean {
   if (kind === "bitter") return true;
@@ -132,10 +201,23 @@ export function isInDoor(state: GameState, id: CharacterId): boolean {
 }
 
 /** 死亡重开本关：两人回出生点、收集物重置，死亡计数保留。 */
-function resetRun(state: GameState, deadId: CharacterId): void {
+function resetRun(state: GameState, deadId: CharacterId, poolKind: PoolKind): void {
+  const dead = state.players[deadId];
+  spawnParticles(
+    state,
+    dead.x + CHARACTERS[deadId].w / 2,
+    dead.y + CHARACTERS[deadId].h / 2,
+    "poof",
+    ["#ffffff", "#ffd6e0", "#ffe9c9"],
+    16,
+  );
   state.deaths += 1;
   state.lastDeath = deadId;
-  state.deathTimer = 2;
+  state.deathTimer = 2.6;
+  const name = CHARACTERS[deadId].name;
+  const poolName = poolKind === "milk" ? "牛奶池" : poolKind === "honey" ? "蜂蜜池" : "苦瓜汁池";
+  const encouragements = ["没事没事，再试一次～", "贴贴一下，继续加油！", "就差一点点啦！"];
+  state.deathMessage = `哎呀，${name}掉进${poolName}啦！${encouragements[state.deaths % encouragements.length]}`;
   for (const id of CHARACTER_IDS) {
     const spawn = state.level.spawns[id];
     state.players[id] = createPlayer(id, spawn.x, spawn.feetY);
@@ -154,7 +236,20 @@ function applyRules(state: GameState): void {
     for (const g of state.collectibles) {
       if (g.collected || g.element !== element) continue;
       const itemRect: Rect = { x: g.x - 11, y: g.y - 11, w: 22, h: 22 };
-      if (rectsOverlap(playerRect(p), itemRect)) g.collected = true;
+      if (rectsOverlap(playerRect(p), itemRect)) {
+        g.collected = true;
+        const isTanghulu = g.element === "milk";
+        spawnParticles(
+          state,
+          g.x,
+          g.y,
+          "heart",
+          isTanghulu ? ["#ff8fab", "#d93a2b", "#ffd93d"] : ["#ffa03d", "#ffd98a", "#ff8fab"],
+          12,
+        );
+        spawnParticles(state, g.x, g.y - 18, "text", [isTanghulu ? "#d93a2b" : "#e07b2a"], 1,
+          isTanghulu ? "+1 糖葫芦" : "+1 大鸡腿");
+      }
     }
   }
 
@@ -173,7 +268,7 @@ function applyRules(state: GameState): void {
       const feetInPool =
         rectsOverlap(playerRect(p), lethalRect) && p.y + CHARACTERS[id].h > pool.rect.y + 8;
       if (poolKills(pool.kind, element) && feetInPool) {
-        resetRun(state, id);
+        resetRun(state, id, pool.kind);
         return;
       }
     }
@@ -241,7 +336,11 @@ function stepPlayer(state: GameState, p: Player, input: PlayerInput, dt: number)
   const def = CHARACTERS[p.id];
   const solids = getSolids(state);
 
-  p.vx = (input.right ? MOVE_SPEED : 0) - (input.left ? MOVE_SPEED : 0);
+  // 移动加速度：起步/停步有惯性但不拖沓
+  const targetVx = (input.right ? MOVE_SPEED : 0) - (input.left ? MOVE_SPEED : 0);
+  const accel = p.onGround ? 3000 : 2000;
+  if (p.vx < targetVx) p.vx = Math.min(targetVx, p.vx + accel * dt);
+  else if (p.vx > targetVx) p.vx = Math.max(targetVx, p.vx - accel * dt);
   if (input.left && !input.right) p.facing = -1;
   if (input.right && !input.left) p.facing = 1;
 
@@ -282,6 +381,7 @@ function stepPlayer(state: GameState, p: Player, input: PlayerInput, dt: number)
 
   // Y 轴移动 + 落地/顶头
   const prevFeet = p.y + def.h;
+  const fallSpeed = p.vy;
   p.y += p.vy * dt;
   const wasGround = p.onGround;
   p.onGround = false;
@@ -325,6 +425,12 @@ function stepPlayer(state: GameState, p: Player, input: PlayerInput, dt: number)
     });
   }
 
+  if (p.onGround && !wasGround && fallSpeed > 380) {
+    p.landTimer = 0.18;
+    spawnParticles(state, p.x + def.w / 2, p.y + def.h, "dust", ["#d9c7a7", "#fff3d6"], 6);
+  }
+  p.landTimer = Math.max(0, p.landTimer - dt);
+
   // 兜底：掉出画面下方则回到出生点（正常关卡有地面，不应触发）
   if (p.y > WORLD_H + 80) {
     const spawn = state.level.spawns[p.id];
@@ -340,7 +446,24 @@ export function stepGame(
 ): void {
   state.time += dt;
   state.deathTimer = Math.max(0, state.deathTimer - dt);
-  if (state.won) return; // 通关后冻结，按 R 重开
+  updateParticles(state, dt);
+  for (const b of state.level.barriers) {
+    const target = isBarrierOpen(state, b.id) ? 1 : 0;
+    const cur = state.barrierAmounts[b.id] ?? 0;
+    state.barrierAmounts[b.id] =
+      cur + Math.max(-3.2 * dt, Math.min(3.2 * dt, target - cur));
+  }
+  if (state.won) {
+    // 通关爱心雨
+    state.winHeartTimer -= dt;
+    if (state.winHeartTimer <= 0) {
+      state.winHeartTimer = 0.14;
+      const door = rand() > 0.5 ? state.level.doors.yier : state.level.doors.bubu;
+      spawnParticles(state, door.x + door.w / 2, door.y + 10, "heart",
+        ["#ff8fab", "#ffb7c9", "#ffd93d"], 3);
+    }
+    return; // 通关后冻结操作，按 R 重开
+  }
   updateMechanisms(state);
   updateSeesaws(state, dt);
   for (const id of CHARACTER_IDS) {

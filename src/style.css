@@ -95,3 +95,11 @@ canvas#game {
 .statusbar .rules { color: #8a6a4f; }
 
 .topbar .subtitle { font-size: 14px; font-weight: 400; color: #b03060; margin-left: 8px; }
+
+.statusbar #status { display: inline-block; }
+.statusbar #status.pop { animation: collect-pop 0.45s ease; }
+@keyframes collect-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.14); color: #b03060; }
+  100% { transform: scale(1); }
+}

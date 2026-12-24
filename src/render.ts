@@ -230,6 +230,7 @@ export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: nu
   // 挤压拉伸：上升拉长、下落微压、待机呼吸、走路轻晃
   let squash = 1;
   if (!p.onGround) squash = p.vy < -80 ? 1.07 : p.vy > 260 ? 0.96 : 1.02;
+  else if (p.landTimer > 0) squash = 0.88;
   else if (walking) squash = 1 + Math.sin(time * 14) * 0.02;
   else squash = 1 + Math.sin(time * 2.4 + (p.id === "bubu" ? 1.3 : 0)) * 0.018;
   const bodyH = def.h;
@@ -585,17 +586,23 @@ export function drawButton(
 export function drawBarrier(
   ctx: CanvasRenderingContext2D,
   barrier: Barrier,
-  open: boolean,
+  openAmount: number,
   time: number,
 ): void {
-  const { rect } = barrier;
+  const full = barrier.rect;
+  const rect: Rect = {
+    x: full.x,
+    y: full.y + full.h * openAmount,
+    w: full.w,
+    h: full.h * (1 - openAmount),
+  };
   ctx.save();
-  if (open) {
+  if (openAmount >= 0.98) {
     // 打开时只留淡淡虚线框，示意这里有挡板
     ctx.strokeStyle = "rgba(255,143,184,0.4)";
     ctx.setLineDash([6, 6]);
     ctx.lineWidth = 2;
-    ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.strokeRect(full.x, full.y, full.w, full.h);
     ctx.restore();
     return;
   }
@@ -681,7 +688,7 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState): void {
   for (const platform of state.level.platforms) drawPlatform(ctx, platform);
   for (const pool of state.level.pools) drawPool(ctx, pool, state.time);
   for (const barrier of state.level.barriers) {
-    drawBarrier(ctx, barrier, isBarrierOpen(state, barrier.id), state.time);
+    drawBarrier(ctx, barrier, state.barrierAmounts[barrier.id] ?? (isBarrierOpen(state, barrier.id) ? 1 : 0), state.time);
   }
   state.level.seesaws.forEach((seesaw, i) => {
     drawSeesaw(ctx, seesaw, state.seesawTilts[i] ?? 0);
@@ -696,4 +703,33 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState): void {
   }
   drawCharacter(ctx, state.players.yier, state.time);
   drawCharacter(ctx, state.players.bubu, state.time);
+  drawParticles(ctx, state);
+}
+
+export function drawParticles(ctx: CanvasRenderingContext2D, state: GameState): void {
+  for (const pt of state.particles) {
+    const alpha = Math.max(0, 1 - pt.life / pt.maxLife);
+    if (pt.kind === "heart") {
+      drawHeart(ctx, pt.x, pt.y, pt.size, pt.color, alpha);
+    } else if (pt.kind === "text") {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = "bold 15px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = pt.color;
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.lineWidth = 3;
+      ctx.strokeText(pt.text ?? "", pt.x, pt.y);
+      ctx.fillText(pt.text ?? "", pt.x, pt.y);
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.globalAlpha = alpha * (pt.kind === "dust" ? 0.55 : 0.9);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size * (pt.kind === "poof" ? 1 + pt.life * 2 : 1), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
 }
