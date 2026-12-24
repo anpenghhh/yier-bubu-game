@@ -31,6 +31,8 @@ export interface GameState {
   level: Level;
   players: Record<CharacterId, Player>;
   collectibles: CollectibleState[];
+  /** 当前打开的挡板 id */
+  openBarriers: string[];
   deaths: number;
   won: boolean;
   /** 最近一次死亡的角色与提示计时（秒），给 HUD 用 */
@@ -62,19 +64,43 @@ export function createPlayer(id: CharacterId, x: number, feetY: number): Player 
 }
 
 export function createGame(level: Level = LEVEL1): GameState {
-  return {
+  const state: GameState = {
     level,
     players: {
       yier: createPlayer("yier", level.spawns.yier.x, level.spawns.yier.feetY),
       bubu: createPlayer("bubu", level.spawns.bubu.x, level.spawns.bubu.feetY),
     },
     collectibles: level.collectibles.map((g) => ({ ...g, collected: false })),
+    openBarriers: [],
     deaths: 0,
     won: false,
     lastDeath: null,
     deathTimer: 0,
     time: 0,
   };
+  updateMechanisms(state);
+  return state;
+}
+
+/** 按钮是否被踩住：角色脚踩实地且与按钮重叠（跳过按钮不算）。 */
+export function isButtonPressed(state: GameState, button: Level["buttons"][number]): boolean {
+  return CHARACTER_IDS.some((id) => {
+    const p = state.players[id];
+    return p.onGround && rectsOverlap(playerRect(p), button.rect);
+  });
+}
+
+export function isBarrierOpen(state: GameState, barrierId: string): boolean {
+  return state.openBarriers.includes(barrierId);
+}
+
+/** 挡板打开条件：任一关联按钮被踩住（松开即关闭）。 */
+export function updateMechanisms(state: GameState): void {
+  state.openBarriers = state.level.barriers
+    .filter((b) =>
+      state.level.buttons.some((btn) => btn.barrierId === b.id && isButtonPressed(state, btn)),
+    )
+    .map((b) => b.id);
 }
 
 /** 元素规则：牛奶池杀布布、蜂蜜池杀一二、苦瓜汁池都杀。 */
@@ -108,6 +134,7 @@ function resetRun(state: GameState, deadId: CharacterId): void {
   }
   for (const g of state.collectibles) g.collected = false;
   state.won = false;
+  updateMechanisms(state);
 }
 
 function applyRules(state: GameState): void {
@@ -143,9 +170,12 @@ function applyRules(state: GameState): void {
   }
 }
 
-/** 当前所有实体碰撞盒（平台；后续功能点的挡板也并入这里）。 */
+/** 当前所有实体碰撞盒：平台 + 关闭状态的挡板。 */
 export function getSolids(state: GameState): Rect[] {
-  return state.level.platforms;
+  return [
+    ...state.level.platforms,
+    ...state.level.barriers.filter((b) => !isBarrierOpen(state, b.id)).map((b) => b.rect),
+  ];
 }
 
 function stepPlayer(state: GameState, p: Player, input: PlayerInput, dt: number): void {
@@ -227,8 +257,10 @@ export function stepGame(
   state.time += dt;
   state.deathTimer = Math.max(0, state.deathTimer - dt);
   if (state.won) return; // 通关后冻结，按 R 重开
+  updateMechanisms(state);
   for (const id of CHARACTER_IDS) {
     stepPlayer(state, state.players[id], inputs[id], dt);
   }
+  updateMechanisms(state);
   applyRules(state);
 }

@@ -1,7 +1,7 @@
 import { CHARACTERS } from "./characters";
 import { WORLD_H, WORLD_W } from "./constants";
-import { isInDoor, type GameState, type Player } from "./game";
-import type { Pool } from "./level";
+import { isBarrierOpen, isButtonPressed, isInDoor, type GameState, type Player } from "./game";
+import type { Barrier, ButtonSwitch, Pool } from "./level";
 import type { CharacterId } from "./types";
 import type { Rect } from "./types";
 
@@ -393,10 +393,87 @@ export function drawDoor(
   ctx.restore();
 }
 
+export function drawButton(
+  ctx: CanvasRenderingContext2D,
+  button: ButtonSwitch,
+  pressed: boolean,
+): void {
+  const def = CHARACTERS[button.owner];
+  const { rect } = button;
+  ctx.save();
+  // 底座
+  ctx.fillStyle = "#4a5a4c";
+  roundRect(ctx, { x: rect.x - 3, y: rect.y + rect.h - 5, w: rect.w + 6, h: 6 }, 3);
+  ctx.fill();
+  // 按钮面（踩住时压扁发光）
+  const h = pressed ? 5 : 10;
+  ctx.fillStyle = def.accentColor;
+  ctx.strokeStyle = "rgba(0,0,0,0.35)";
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, { x: rect.x, y: rect.y + rect.h - 5 - h, w: rect.w, h }, 5);
+  ctx.fill();
+  ctx.stroke();
+  if (pressed) {
+    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    roundRect(ctx, { x: rect.x + 4, y: rect.y + rect.h - 5 - h + 1, w: rect.w - 8, h: 2.5 }, 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawBarrier(
+  ctx: CanvasRenderingContext2D,
+  barrier: Barrier,
+  open: boolean,
+  time: number,
+): void {
+  const { rect } = barrier;
+  ctx.save();
+  if (open) {
+    // 打开时只留淡淡虚线框，示意这里有挡板
+    ctx.strokeStyle = "rgba(255,143,184,0.4)";
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.restore();
+    return;
+  }
+  // 粉橘斜纹挡板
+  ctx.beginPath();
+  ctx.rect(rect.x, rect.y, rect.w, rect.h);
+  ctx.clip();
+  ctx.fillStyle = "#ff8fb8";
+  ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+  ctx.fillStyle = "#ffa03d";
+  const stripe = 16;
+  const offset = (time * 24) % (stripe * 2);
+  for (let y = rect.y - stripe * 2 + offset; y < rect.y + rect.h + stripe; y += stripe * 2) {
+    ctx.beginPath();
+    ctx.moveTo(rect.x, y);
+    ctx.lineTo(rect.x + rect.w, y + stripe * 0.7);
+    ctx.lineTo(rect.x + rect.w, y + stripe * 1.4);
+    ctx.lineTo(rect.x, y + stripe * 0.7);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = "#5a3d4a";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+  ctx.restore();
+}
+
 export function render(ctx: CanvasRenderingContext2D, state: GameState): void {
   drawBackground(ctx, state.time);
   for (const platform of state.level.platforms) drawPlatform(ctx, platform);
   for (const pool of state.level.pools) drawPool(ctx, pool, state.time);
+  for (const barrier of state.level.barriers) {
+    drawBarrier(ctx, barrier, isBarrierOpen(state, barrier.id), state.time);
+  }
+  for (const button of state.level.buttons) {
+    drawButton(ctx, button, isButtonPressed(state, button));
+  }
   drawDoor(ctx, state.level.doors.yier, "yier", isInDoor(state, "yier"), state.time);
   drawDoor(ctx, state.level.doors.bubu, "bubu", isInDoor(state, "bubu"), state.time);
   for (const item of state.collectibles) {
