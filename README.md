@@ -4,7 +4,9 @@
 
 ![一二布布](assets/banner.svg)
 
-> 游戏截图在本地 `screenshots/` 文件夹（主菜单、选关地图、换装间、六关画面）。
+![主菜单](assets/shot-menu.svg)
+
+![第一关 · 糖果森林](assets/shot-level1.svg)
 
 ## 玩法
 
