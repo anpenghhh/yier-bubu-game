@@ -9,7 +9,7 @@ import {
 } from "./game";
 import { inputFor, isGameKey } from "./input";
 import { LEVELS } from "./level";
-import { render } from "./render";
+import { drawCharacterPortrait, render } from "./render";
 import "./style.css";
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
@@ -48,6 +48,7 @@ function showStart(): void {
   showOverlay(`
     <div class="card">
       <h2>一二布布闯关游戏</h2>
+      <canvas id="portraits" width="340" height="150" aria-label="一二和布布"></canvas>
       <p class="story">熊熊村的糖果森林里，一二和布布要一起回家吃好吃的。<br>
       牛奶池只有一二能进，蜂蜜池只有布布能进，苦瓜汁池谁都不能碰。<br>
       踩按钮、坐跷跷板，两个人贴贴配合才能过关哦。</p>
@@ -55,6 +56,12 @@ function showStart(): void {
       <button class="primary" id="start-btn" type="button">开始闯关</button>
       <p class="tiny">同键盘双人合作，也可以一个人轮流操作两只熊熊</p>
     </div>`);
+  const portraits = document.getElementById("portraits") as HTMLCanvasElement | null;
+  const pctx = portraits?.getContext("2d");
+  if (pctx) {
+    drawCharacterPortrait(pctx, "yier", 105, 142, 132);
+    drawCharacterPortrait(pctx, "bubu", 238, 142, 142);
+  }
   document.getElementById("start-btn")?.addEventListener("click", startGame);
 }
 

@@ -221,147 +221,191 @@ export function drawPlatform(ctx: CanvasRenderingContext2D, r: Rect): void {
   ctx.restore();
 }
 
+/**
+ * 按原 IP 形象手绘一二/布布（对照参考图，不使用任何素材图）：
+ * 大头占全身约 2/3、小身体藏在头下、粗深棕描边、大块圆形腮红贴脸颊边缘。
+ * 一二：白头、黑色实心圆耳、无黑眼圈、ω 小嘴、黑蝴蝶领结、黑小脚；
+ * 布布：奶茶棕全身、圆耳带深棕内耳、小嘴吐粉舌头、橘黄腮红，个头稍大。
+ * 设计坐标：脚底为原点、向上为负，整体高 100、头宽 86；绘制时等比放大到
+ * 碰撞盒约 2 倍高，头可以超出碰撞盒，但脚底始终对齐碰撞盒底边。
+ */
+function drawBear(
+  ctx: CanvasRenderingContext2D,
+  id: CharacterId,
+  time: number,
+  walking: boolean,
+  facing: number,
+): void {
+  const def = CHARACTERS[id];
+  const outline = "#4a2c20";
+  const look = facing * 2.4;
+  const armSwing = walking ? Math.sin(time * 14) * 5 : Math.sin(time * 2.4) * 1.5;
+  const legSwing = walking ? Math.sin(time * 14) * 6 : 0;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 4.4;
+
+  // 脚：一二黑小脚，布布棕色小脚，露在身体下缘两侧
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = id === "yier" ? "#3a2a24" : def.bodyColor;
+    ctx.beginPath();
+    ctx.ellipse(s * 16 + legSwing * s, -4, 12, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // 小身体：比头窄一圈，藏在头下面（无肚皮色块，和原图一致）
+  ctx.fillStyle = def.bodyColor;
+  ctx.beginPath();
+  ctx.roundRect(-29, -42, 58, 40, 19);
+  ctx.fill();
+  ctx.stroke();
+
+  // 小短手：贴在身体两侧，走路时前后摆
+  for (const s of [-1, 1]) {
+    ctx.save();
+    ctx.translate(s * 31, -31);
+    ctx.rotate(s * 0.35 + (armSwing * s * Math.PI) / 180);
+    ctx.fillStyle = def.bodyColor;
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 8, 12.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 耳朵：一二黑色实心圆耳；布布奶茶色圆耳 + 深棕内耳
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = id === "yier" ? "#3a2a24" : def.bodyColor;
+    ctx.beginPath();
+    ctx.arc(s * 33, -94, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    if (id === "bubu") {
+      ctx.fillStyle = "#8a5a38";
+      ctx.beginPath();
+      ctx.arc(s * 33, -94, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 大头：圆润偏方的白色/奶茶色大头，占全身约 2/3
+  ctx.fillStyle = def.bodyColor;
+  ctx.beginPath();
+  ctx.roundRect(-43, -104, 86, 72, 35);
+  ctx.fill();
+  ctx.stroke();
+
+  // 大块圆形腮红：贴在脸颊下缘，一二粉、布布橘黄
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(-43, -104, 86, 72, 35);
+  ctx.clip();
+  ctx.fillStyle = def.blushColor;
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(s * 36 + look * 0.4, -50, 11.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // 眼睛：小黑圆点，间距宽，无黑眼圈
+  ctx.fillStyle = "#33231c";
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(s * 18 + look, -63, 4.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 嘴：一二 ω 小嘴；布布小嘴吐粉色小舌头
+  ctx.strokeStyle = "#33231c";
+  ctx.lineWidth = 3;
+  if (id === "yier") {
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(look + s * 4.4, -55, 4.4, 0.1 * Math.PI, 0.92 * Math.PI);
+      ctx.stroke();
+    }
+  } else {
+    ctx.beginPath();
+    ctx.arc(look, -58, 5.5, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+    ctx.fillStyle = "#ff8fa3";
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(look, -49, 4.6, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // 一二标志性黑蝴蝶领结：压在头与身体交界处，要看得清
+  if (id === "yier") {
+    ctx.fillStyle = "#3a2a24";
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 3;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(0, -31);
+      ctx.quadraticCurveTo(s * 15, -42, s * 16, -31);
+      ctx.quadraticCurveTo(s * 15, -20, 0, -31);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, -31, 4.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+/** 在任意位置按指定身高画一只熊熊（开始界面/特写预览用）。 */
+export function drawCharacterPortrait(
+  ctx: CanvasRenderingContext2D,
+  id: CharacterId,
+  cx: number,
+  feetY: number,
+  height: number,
+  time = 0,
+): void {
+  ctx.save();
+  ctx.translate(cx, feetY);
+  const s = height / 112; // 设计高 112（含耳朵）
+  ctx.scale(s, s);
+  drawBear(ctx, id, time, false, 1);
+  ctx.restore();
+}
+
 export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: number): void {
   const def = CHARACTERS[p.id];
   const cx = p.x + def.w / 2;
   const feetY = p.y + def.h;
   const walking = p.onGround && Math.abs(p.vx) > 10;
   const bob = walking ? Math.abs(Math.sin(time * 14)) * 2.5 : 0;
-  // 挤压拉伸：上升拉长、下落微压、待机呼吸、走路轻晃
+  // 挤压拉伸：上升拉长、下落微压、落地压扁、待机呼吸
   let squash = 1;
-  if (!p.onGround) squash = p.vy < -80 ? 1.07 : p.vy > 260 ? 0.96 : 1.02;
-  else if (p.landTimer > 0) squash = 0.88;
+  if (!p.onGround) squash = p.vy < -80 ? 1.06 : p.vy > 260 ? 0.97 : 1.02;
+  else if (p.landTimer > 0) squash = 0.9;
   else if (walking) squash = 1 + Math.sin(time * 14) * 0.02;
   else squash = 1 + Math.sin(time * 2.4 + (p.id === "bubu" ? 1.3 : 0)) * 0.018;
-  const bodyH = def.h;
-  const bodyY = feetY - bodyH - bob;
-  const cy = bodyY + bodyH / 2;
+  // 视觉身高约为碰撞盒 2 倍，脚底对齐碰撞盒底边，不浮空不陷地
+  const visualH = def.h * 2.05;
+  const topY = feetY - visualH;
 
   // 脚下影子
   ctx.save();
   ctx.fillStyle = "rgba(90,50,30,0.22)";
   ctx.beginPath();
-  ctx.ellipse(cx, feetY + 3, def.w * 0.42, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, feetY + 3, def.w * 0.72, 5.5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
   ctx.save();
-  ctx.translate(cx, feetY);
-  ctx.scale(2 - squash > 1.08 ? 0.94 : 1 / Math.sqrt(squash), squash);
-  ctx.translate(-cx, -feetY);
-  ctx.lineWidth = 2.4;
-  ctx.strokeStyle = def.outlineColor;
-
-  // 脚
-  ctx.fillStyle = def.earColor;
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    const swing = walking ? Math.sin(time * 14) * s * 4 : 0;
-    ctx.ellipse(cx + s * def.w * 0.24 + swing, feetY - 3 - bob * 0.4, def.w * 0.17, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 耳朵
-  ctx.fillStyle = def.earColor;
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.arc(cx + s * def.w * 0.34, bodyY + 5, def.w * 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = def.blushColor;
-    ctx.beginPath();
-    ctx.arc(cx + s * def.w * 0.34, bodyY + 5, def.w * 0.09, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = def.earColor;
-  }
-
-  // 身体（圆滚滚一坨）
-  ctx.fillStyle = def.bodyColor;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, def.w / 2, bodyH / 2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // 肚皮
-  ctx.fillStyle = def.bellyColor;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + bodyH * 0.2, def.w * 0.3, bodyH * 0.26, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 手
-  ctx.fillStyle = def.bodyColor;
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.ellipse(
-      cx + s * def.w * 0.5,
-      cy + bodyH * 0.08 + (p.onGround && p.vx !== 0 ? Math.sin(time * 14) * s * 2 : 0),
-      def.w * 0.13,
-      def.h * 0.16,
-      s * 0.5,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  const look = p.facing * 2.2;
-  // 腮红
-  ctx.fillStyle = def.blushColor;
-  ctx.globalAlpha = 0.85;
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.ellipse(cx + s * def.w * 0.32 + look * 0.5, cy + 2, def.w * 0.14, def.h * 0.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-
-  // 眼睛
-  ctx.fillStyle = "#2b211d";
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.arc(cx + s * def.w * 0.17 + look, cy - bodyH * 0.08, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 嘴
-  ctx.strokeStyle = "#2b211d";
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  if (p.id === "yier") {
-    // 一二的 ω 小嘴
-    ctx.arc(cx - 3 + look, cy + bodyH * 0.05, 3, 0.15 * Math.PI, 0.95 * Math.PI);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx + 3 + look, cy + bodyH * 0.05, 3, 0.05 * Math.PI, 0.85 * Math.PI);
-    ctx.stroke();
-  } else {
-    // 布布吐舌头
-    ctx.arc(cx + look, cy + bodyH * 0.03, 4, 0.1 * Math.PI, 0.9 * Math.PI);
-    ctx.stroke();
-    ctx.fillStyle = "#ff8fa3";
-    ctx.beginPath();
-    ctx.ellipse(cx + look, cy + bodyH * 0.14, 3.2, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 一二的标志性黑领结
-  if (p.id === "yier") {
-    const by = bodyY + bodyH * 0.78;
-    ctx.fillStyle = "#3a2e2a";
-    for (const s of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(cx, by);
-      ctx.lineTo(cx + s * 9, by - 5);
-      ctx.lineTo(cx + s * 9, by + 5);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.beginPath();
-    ctx.arc(cx, by, 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
+  ctx.translate(cx, feetY - bob);
+  ctx.scale((visualH / 112) / Math.sqrt(squash), (visualH / 112) * squash);
+  drawBear(ctx, p.id, time, walking, p.facing);
   ctx.restore();
 
   // 名字牌（白底深字，浅色背景上也看得清）
@@ -369,13 +413,13 @@ export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: nu
   ctx.font = "bold 12px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.fillStyle = "rgba(255,255,255,0.88)";
-  roundRect(ctx, { x: cx - 17, y: bodyY - 24, w: 34, h: 17 }, 8);
+  roundRect(ctx, { x: cx - 17, y: topY - 26, w: 34, h: 17 }, 8);
   ctx.fill();
   ctx.strokeStyle = def.accentColor;
   ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.fillStyle = "#5a3d28";
-  ctx.fillText(def.name, cx, bodyY - 11);
+  ctx.fillText(def.name, cx, topY - 13);
   ctx.restore();
 }
 
