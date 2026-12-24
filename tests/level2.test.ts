@@ -51,8 +51,8 @@ function runBots(s: GameState, targets: Record<CharacterId, number>, seconds: nu
 }
 
 describe("第二关 · 蜂蜜小径", () => {
-  it("关卡列表有两关，第二关是夕阳主题", () => {
-    expect(LEVELS).toHaveLength(2);
+  it("关卡列表第二关是夕阳主题，第二关是夕阳主题", () => {
+    expect(LEVELS.length).toBeGreaterThanOrEqual(2);
     expect(LEVEL2.theme).toBe("sunset");
   });
 

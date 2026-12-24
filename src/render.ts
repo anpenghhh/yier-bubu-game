@@ -41,22 +41,25 @@ export function drawBackground(
   theme: LevelTheme = "forest",
 ): void {
   const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-  if (theme === "forest") {
-    grad.addColorStop(0, "#ffe3ec");
-    grad.addColorStop(0.45, "#fff3d6");
-    grad.addColorStop(1, "#d8f3dc");
-  } else {
-    grad.addColorStop(0, "#ffd6a5");
-    grad.addColorStop(0.5, "#ffb4a2");
-    grad.addColorStop(1, "#e5989b");
-  }
+  const palettes: Record<LevelTheme, [string, string, string]> = {
+    forest: ["#ffe3ec", "#fff3d6", "#d8f3dc"],
+    sunset: ["#ffd6a5", "#ffb4a2", "#e5989b"],
+    sakura: ["#ffe0ef", "#fff0f5", "#ffe3ec"],
+    night: ["#2b2d5c", "#4a4e8f", "#7a6ba8"],
+    snow: ["#dff3ff", "#f4fbff", "#e8f6ff"],
+    factory: ["#ffe8c9", "#ffd9a0", "#f7c98b"],
+  };
+  const [c0, c1, c2] = palettes[theme];
+  grad.addColorStop(0, c0);
+  grad.addColorStop(0.5, c1);
+  grad.addColorStop(1, c2);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
   // 太阳（带腮红）
-  const sunX = theme === "forest" ? 852 : 108;
+  const sunX = theme === "forest" || theme === "sakura" || theme === "snow" ? 852 : 108;
   ctx.save();
-  ctx.fillStyle = "#ffd93d";
+  ctx.fillStyle = theme === "night" ? "#fff3b0" : "#ffd93d";
   ctx.beginPath();
   ctx.arc(sunX, 74, 34, 0, Math.PI * 2);
   ctx.fill();
@@ -105,8 +108,17 @@ export function drawBackground(
     ctx.closePath();
     ctx.fill();
   };
-  hill(560, 130, theme === "forest" ? "rgba(149,213,178,0.55)" : "rgba(229,152,155,0.5)", 0.6);
-  hill(620, 90, theme === "forest" ? "rgba(116,198,157,0.5)" : "rgba(181,131,141,0.45)", 2.4);
+  const hillColors: Record<LevelTheme, [string, string]> = {
+    forest: ["rgba(149,213,178,0.55)", "rgba(116,198,157,0.5)"],
+    sunset: ["rgba(229,152,155,0.5)", "rgba(181,131,141,0.45)"],
+    sakura: ["rgba(255,183,201,0.55)", "rgba(255,143,171,0.45)"],
+    night: ["rgba(58,60,110,0.7)", "rgba(42,44,88,0.75)"],
+    snow: ["rgba(255,255,255,0.85)", "rgba(210,235,255,0.9)"],
+    factory: ["rgba(217,164,101,0.5)", "rgba(190,130,70,0.45)"],
+  };
+  hill(560, 130, hillColors[theme][0], 0.6);
+  hill(620, 90, hillColors[theme][1], 2.4);
+  drawThemeDecor(ctx, time, theme);
 
   // 糖果树（棒棒糖树冠，确定性位置，避开主要平台区视觉中心）
   const trees: Array<[number, number, string]> = [
@@ -161,7 +173,61 @@ export function drawBackground(
   }
 }
 
-export function drawPlatform(ctx: CanvasRenderingContext2D, r: Rect): void {
+
+/** 主题装饰与天气：樱花瓣/星星/雪花/工厂齿轮，确定性动画不依赖随机数。 */
+function drawThemeDecor(ctx: CanvasRenderingContext2D, time: number, theme: LevelTheme): void {
+  ctx.save();
+  if (theme === "night") {
+    for (let i = 0; i < 70; i++) {
+      const x = (i * 137 + 23) % WORLD_W;
+      const y = (i * 89 + 17) % 380;
+      const tw = 0.45 + 0.55 * Math.abs(Math.sin(time * 1.6 + i * 1.7));
+      ctx.globalAlpha = tw;
+      ctx.fillStyle = "#fff8d6";
+      ctx.beginPath();
+      ctx.arc(x, y, i % 5 === 0 ? 2.6 : 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (theme === "sakura" || theme === "snow") {
+    for (let i = 0; i < 46; i++) {
+      const speed = theme === "snow" ? 26 : 34;
+      const x = ((i * 173 + time * (12 + (i % 5) * 4)) % (WORLD_W + 40)) - 20;
+      const y = ((i * 97 + time * speed) % (WORLD_H + 30)) - 15;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(time * (0.6 + (i % 4) * 0.25) + i);
+      ctx.globalAlpha = 0.75;
+      ctx.fillStyle = theme === "snow" ? "#ffffff" : "#ffb7c9";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, theme === "snow" ? 3.4 : 6, theme === "snow" ? 3.4 : 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (theme === "factory") {
+    // 背景齿轮与蜂蜜罐剪影
+    for (const [gx, gy, r, dir] of [[120, 150, 54, 1], [850, 190, 68, -1], [480, 110, 40, 1]] as const) {
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.rotate(time * 0.18 * dir);
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = "#b07a45";
+      for (let i = 0; i < 8; i++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.beginPath();
+        ctx.roundRect(-9, -r - 12, 18, 24, 5);
+        ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffe3ba";
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+export function drawPlatform(ctx: CanvasRenderingContext2D, r: Rect, theme: LevelTheme = "forest"): void {
   ctx.save();
   // 木质主体（圆角）
   const wood = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
@@ -182,8 +248,12 @@ export function drawPlatform(ctx: CanvasRenderingContext2D, r: Rect): void {
     ctx.lineTo(x, r.y + r.h - 5);
     ctx.stroke();
   }
-  // 草皮顶（波浪边）
-  ctx.fillStyle = "#74c69d";
+  // 草皮顶（波浪边），颜色随主题：雪顶白、夜晚深绿、工厂焦糖
+  const topColors: Record<LevelTheme, string> = {
+    forest: "#74c69d", sunset: "#95d5b2", sakura: "#ffb7c9",
+    night: "#3d6b5c", snow: "#ffffff", factory: "#e8a33d",
+  };
+  ctx.fillStyle = topColors[theme];
   ctx.beginPath();
   ctx.moveTo(r.x, r.y + 9);
   for (let x = r.x; x <= r.x + r.w; x += 16) {
@@ -976,7 +1046,7 @@ export function drawLever(ctx: CanvasRenderingContext2D, lever: Lever, on: boole
 
 export function render(ctx: CanvasRenderingContext2D, state: GameState, outfits: Record<CharacterId, string> = { yier: "classic", bubu: "classic" }): void {
   drawBackground(ctx, state.time, state.level.theme);
-  for (const platform of state.level.platforms) drawPlatform(ctx, platform);
+  for (const platform of state.level.platforms) drawPlatform(ctx, platform, state.level.theme);
   for (const mover of state.level.movers ?? []) drawMover(ctx, mover, state.time);
   for (const spring of state.level.springs ?? []) drawSpring(ctx, spring, state.time);
   for (const lever of state.level.levers ?? []) {

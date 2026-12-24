@@ -187,4 +187,68 @@ export const LEVEL2: Level = {
   },
 };
 
-export const LEVELS: Level[] = [LEVEL1, LEVEL2];
+
+
+/** 深拷贝一份关卡骨架再改主题/机关，保证路线几何沿用已验证的跳跃高度。 */
+function variant(base: Level, changes: Partial<Level>): Level {
+  const copy = JSON.parse(JSON.stringify(base)) as Level;
+  return { ...copy, ...changes };
+}
+
+/**
+ * 第三关「樱花小径」：糖果森林骨架 + 棉花糖蹦床 + 拉杆。
+ * 中层左端蹦床直达顶层收集物，地面拉杆也能开中层挡板（不用守按钮）。
+ */
+export const LEVEL3: Level = variant(LEVEL1, {
+  name: "第三关 · 樱花小径",
+  theme: "sakura",
+  springs: [{ rect: { x: 150, y: 398, w: 56, h: 12 }, power: 900 }],
+  levers: [{ x: 770, feetY: 596, barrierId: "gate1", owner: "bubu" }],
+  collectibles: [
+    { x: 345, y: 558, element: "milk" },
+    { x: 515, y: 558, element: "honey" },
+    { x: 178, y: 300, element: "milk" },
+    { x: 700, y: 370, element: "honey" },
+    { x: 500, y: 205, element: "milk" },
+    { x: 600, y: 198, element: "honey" },
+  ],
+});
+
+/**
+ * 第四关「星空夜话」：蜂蜜小径骨架（右往左）+ 云朵电梯。
+ * 电梯在左侧上下往复，载人上中层；夜里星星陪着两只熊熊回家。
+ */
+export const LEVEL4: Level = variant(LEVEL2, {
+  name: "第四关 · 星空夜话",
+  theme: "night",
+  movers: [{ rect: { x: 36, y: 470, w: 104, h: 16 }, axis: "y", range: 52, speed: 0.9, phase: 0 }],
+  springs: [{ rect: { x: 700, y: 398, w: 56, h: 12 }, power: 900 }],
+});
+
+/**
+ * 第五关「雪地贴贴」：糖果森林骨架 + 双蹦床 + 拉杆，雪顶平台。
+ * 地面蹦床上中层，中层拉杆开挡板，跷跷板照旧抬人上顶层。
+ */
+export const LEVEL5: Level = variant(LEVEL1, {
+  name: "第五关 · 雪地贴贴",
+  theme: "snow",
+  springs: [
+    { rect: { x: 760, y: 584, w: 56, h: 12 }, power: 960 },
+    { rect: { x: 150, y: 398, w: 56, h: 12 }, power: 900 },
+  ],
+  levers: [{ x: 250, feetY: 410, barrierId: "gate1", owner: "yier" }],
+});
+
+/**
+ * 第六关「蜂蜜工厂」：蜂蜜小径骨架 + 全部新机关大组合。
+ * 云朵电梯横移渡池、蹦床上高台、拉杆开挡板、跷跷板抬人，终点回家。
+ */
+export const LEVEL6: Level = variant(LEVEL2, {
+  name: "第六关 · 蜂蜜工厂",
+  theme: "factory",
+  movers: [{ rect: { x: 430, y: 322, w: 110, h: 16 }, axis: "x", range: 90, speed: 0.8, phase: 1 }],
+  springs: [{ rect: { x: 56, y: 488, w: 56, h: 12 }, power: 960 }],
+  levers: [{ x: 880, feetY: 410, barrierId: "gate1", owner: "bubu" }],
+});
+
+export const LEVELS: Level[] = [LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5, LEVEL6];
