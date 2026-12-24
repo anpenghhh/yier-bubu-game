@@ -13,6 +13,7 @@ import { drawCharacterPortrait, render } from "./render";
 import { ACHIEVEMENTS, loadSave, persistSave, recordWin, totalHearts } from "./save";
 import { OUTFITS, isOutfitUnlocked } from "./outfits";
 import type { CharacterId } from "./types";
+import { GameAudio } from "./audio";
 import "./style.css";
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
@@ -26,6 +27,11 @@ const pauseBtn = document.getElementById("pause") as HTMLButtonElement;
 const menuBtn = document.getElementById("menu-btn") as HTMLButtonElement;
 
 const save = loadSave();
+const audio = new GameAudio();
+audio.muted = save.muted;
+audio.musicOn = save.music;
+window.addEventListener("pointerdown", () => audio.ensure(), { once: false });
+window.addEventListener("keydown", () => audio.ensure());
 let levelIndex = 0;
 let state: GameState = createGame(LEVELS[levelIndex]);
 let started = false;
@@ -185,6 +191,10 @@ function showMenu(): void {
           <button class="btn orange" id="menu-help" type="button">📖 玩法说明</button>
         </div>
       </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="menu-music" type="button">${save.music ? "🎵 音乐开" : "🎵 音乐关"}</button>
+        <button class="btn" id="menu-mute" type="button">${save.muted ? "🔇 音效关" : "🔊 音效开"}</button>
+      </div>
       <p class="menu-stats">已解锁 ${Math.min(save.unlocked, LEVELS.length)}/${LEVELS.length} 关 · 累计爱心 ♥ ${hearts} · 通关 ${save.totalWins} 次</p>
       <p class="tiny">同键盘双人合作，也可以一个人轮流操作两只熊熊</p>
     </div>`);
@@ -197,6 +207,20 @@ function showMenu(): void {
   document.getElementById("menu-wardrobe")?.addEventListener("click", showWardrobe);
   document.getElementById("menu-ach")?.addEventListener("click", showAchievements);
   document.getElementById("menu-help")?.addEventListener("click", showHelp);
+  document.getElementById("menu-music")?.addEventListener("click", () => {
+    save.music = !save.music;
+    persistSave(save);
+    audio.ensure();
+    audio.setMusic(save.music);
+    showMenu();
+  });
+  document.getElementById("menu-mute")?.addEventListener("click", () => {
+    save.muted = !save.muted;
+    persistSave(save);
+    audio.ensure();
+    audio.setMuted(save.muted);
+    showMenu();
+  });
 }
 
 /* ---------------- 选关地图 ---------------- */
@@ -435,6 +459,9 @@ function togglePause(): void {
   else hideOverlay();
 }
 
+overlayEl.addEventListener("click", (e) => {
+  if ((e.target as HTMLElement).closest("button")) audio.play("click");
+});
 restartBtn.addEventListener("click", () => loadLevel(levelIndex));
 pauseBtn.addEventListener("click", togglePause);
 menuBtn.addEventListener("click", showMenu);
@@ -444,6 +471,12 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Enter" && screen === "menu") loadLevel(Math.min(save.unlocked - 1, LEVELS.length - 1));
   else if (e.code === "KeyR" && started) loadLevel(levelIndex);
   else if (e.code === "KeyP" || e.code === "Escape") togglePause();
+  else if (e.code === "KeyM") {
+    save.muted = !save.muted;
+    persistSave(save);
+    audio.setMuted(save.muted);
+    toast(save.muted ? "🔇 已静音（M 恢复）" : "🔊 音效开啦");
+  }
   else if (e.code === "KeyU" && (screen === "map" || screen === "menu")) {
     save.unlocked = LEVELS.length;
     persistSave(save);
@@ -483,6 +516,8 @@ function frame(now: number): void {
       stepGame(state, inputs, FIXED_DT);
       acc -= FIXED_DT;
     }
+    for (const ev of state.events) audio.play(ev);
+    state.events.length = 0;
     if (state.won && !winShown) {
       winShown = true;
       window.setTimeout(showWin, 650);
