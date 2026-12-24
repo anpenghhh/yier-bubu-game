@@ -31,11 +31,11 @@ function place(s: GameState, id: CharacterId, x: number, feetY: number) {
   p.onGround = true;
 }
 
-// 挡板 x592~608（中层 y430），右按钮 x690~734，左按钮 x500~544
+// 挡板 x592~608（中层 y410），右按钮 x690~734，左按钮 x500~544
 describe("功能点4：按钮 + 挡板机关", () => {
   it("没人踩按钮时挡板关闭，挡住去路且跳不过去", () => {
     const s = createGame();
-    place(s, "yier", 640, 430); // 中层右段
+    place(s, "yier", 640, 410); // 中层右段
     run(s, { yier: LEFT }, 1);
     expect(isBarrierOpen(s, "gate1")).toBe(false);
     expect(s.players.yier.x).toBeCloseTo(608, 5); // 被挡在挡板右侧
@@ -55,12 +55,12 @@ describe("功能点4：按钮 + 挡板机关", () => {
 
   it("踩住按钮挡板打开，松开关闭", () => {
     const s = createGame();
-    place(s, "bubu", 695, 430); // 右按钮上
+    place(s, "bubu", 695, 410); // 右按钮上
     run(s, {}, 0.1);
     expect(isButtonPressed(s, s.level.buttons[0]!)).toBe(true);
     expect(isBarrierOpen(s, "gate1")).toBe(true);
 
-    place(s, "bubu", 640, 430); // 走开
+    place(s, "bubu", 640, 410); // 走开
     run(s, {}, 0.1);
     expect(isBarrierOpen(s, "gate1")).toBe(false);
   });
@@ -76,14 +76,14 @@ describe("功能点4：按钮 + 挡板机关", () => {
   it("双人配合全流程：一人踩右按钮放行，另一人过后踩左按钮放行回来的人", () => {
     const s = createGame();
     // 布布踩右按钮，一二从右段走过挡板到左段
-    place(s, "bubu", 695, 430);
-    place(s, "yier", 640, 430);
+    place(s, "bubu", 695, 410);
+    place(s, "yier", 640, 410);
     run(s, { yier: LEFT }, 1.2);
     expect(s.players.yier.x).toBeLessThan(560); // 已穿过挡板位置
     expect(isBarrierOpen(s, "gate1")).toBe(true);
 
     // 一二走到左按钮踩住，布布离开右按钮走过来
-    place(s, "yier", 505, 430);
+    place(s, "yier", 505, 410);
     run(s, {}, 0.1);
     expect(isBarrierOpen(s, "gate1")).toBe(true);
     run(s, { bubu: LEFT }, 1.5);
@@ -93,11 +93,11 @@ describe("功能点4：按钮 + 挡板机关", () => {
 
   it("挡板关闭时正站在挡板里的人被推出，不会卡死", () => {
     const s = createGame();
-    place(s, "bubu", 695, 430); // 踩住打开
-    place(s, "yier", 583, 430); // 站在挡板正下方位置
+    place(s, "bubu", 695, 410); // 踩住打开
+    place(s, "yier", 583, 410); // 站在挡板正下方位置
     run(s, {}, 0.1);
     expect(isBarrierOpen(s, "gate1")).toBe(true);
-    place(s, "bubu", 640, 430); // 松开，挡板关闭
+    place(s, "bubu", 640, 410); // 松开，挡板关闭
     run(s, {}, 0.3);
     expect(isBarrierOpen(s, "gate1")).toBe(false);
     const yier = s.players.yier;

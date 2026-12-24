@@ -1,6 +1,6 @@
 import { CHARACTERS, CHARACTER_IDS } from "./characters";
 import { GRAVITY, JUMP_VELOCITY, MAX_FALL_SPEED, MOVE_SPEED, WORLD_H, WORLD_W } from "./constants";
-import { LEVEL1, type Collectible, type Level, type PoolKind } from "./level";
+import { LEVEL1, type Collectible, type Level, type PoolKind, type Seesaw } from "./level";
 import {
   rectsOverlap,
   type CharacterId,
@@ -21,6 +21,9 @@ export interface Player {
   coyote: number;
   jumpBuffer: number;
   prevJump: boolean;
+  /** 当前站立的表面 */
+  surface: "platform" | "seesaw" | null;
+  seesawIndex: number;
 }
 
 export interface CollectibleState extends Collectible {
@@ -33,6 +36,8 @@ export interface GameState {
   collectibles: CollectibleState[];
   /** 当前打开的挡板 id */
   openBarriers: string[];
+  /** 每个跷跷板的当前倾斜（表面斜率） */
+  seesawTilts: number[];
   deaths: number;
   won: boolean;
   /** 最近一次死亡的角色与提示计时（秒），给 HUD 用 */
@@ -60,6 +65,8 @@ export function createPlayer(id: CharacterId, x: number, feetY: number): Player 
     coyote: 0,
     jumpBuffer: 0,
     prevJump: false,
+    surface: "platform",
+    seesawIndex: -1,
   };
 }
 
@@ -72,6 +79,7 @@ export function createGame(level: Level = LEVEL1): GameState {
     },
     collectibles: level.collectibles.map((g) => ({ ...g, collected: false })),
     openBarriers: [],
+    seesawTilts: level.seesaws.map(() => 0),
     deaths: 0,
     won: false,
     lastDeath: null,
@@ -134,6 +142,7 @@ function resetRun(state: GameState, deadId: CharacterId): void {
   }
   for (const g of state.collectibles) g.collected = false;
   state.won = false;
+  state.seesawTilts = state.level.seesaws.map(() => 0);
   updateMechanisms(state);
 }
 
@@ -154,9 +163,15 @@ function applyRules(state: GameState): void {
     const p = state.players[id];
     const element = CHARACTERS[id].element;
     for (const pool of state.level.pools) {
-      // 脚底真正浸入液面才算碰池，跳跃擦过池面不误杀
+      // 脚底真正浸入液面才算碰池，跳跃擦过池面/池边不误杀（判定比视觉窄 6px）
+      const lethalRect: Rect = {
+        x: pool.rect.x + 6,
+        y: pool.rect.y,
+        w: pool.rect.w - 12,
+        h: pool.rect.h,
+      };
       const feetInPool =
-        rectsOverlap(playerRect(p), pool.rect) && p.y + CHARACTERS[id].h > pool.rect.y + 8;
+        rectsOverlap(playerRect(p), lethalRect) && p.y + CHARACTERS[id].h > pool.rect.y + 8;
       if (poolKills(pool.kind, element) && feetInPool) {
         resetRun(state, id);
         return;
@@ -168,6 +183,50 @@ function applyRules(state: GameState): void {
   if (isInDoor(state, "yier") && isInDoor(state, "bubu")) {
     state.won = true;
   }
+}
+
+/** 跷跷板在 x 处的表面 y。 */
+export function seesawSurfaceY(seesaw: Seesaw, tilt: number, x: number): number {
+  return seesaw.cy + tilt * (x - seesaw.cx);
+}
+
+/**
+ * 跷跷板倾斜：站人一端下沉、另一端翘起。
+ * 按力矩（离支点距离 x 体重，布布稍重）决定方向；没人站时靠摩擦保持倾斜，
+ * 这样先被抬上去的人走后，伙伴还能跳上翘起的一端借力上顶层。
+ */
+export function updateSeesaws(state: GameState, dt: number): void {
+  state.level.seesaws.forEach((seesaw, i) => {
+    let torque = 0;
+    let anyone = false;
+    for (const id of CHARACTER_IDS) {
+      const p = state.players[id];
+      if (p.surface !== "seesaw" || p.seesawIndex !== i || !p.onGround) continue;
+      anyone = true;
+      const centerX = p.x + CHARACTERS[id].w / 2;
+      const mass = id === "bubu" ? 1.15 : 1;
+      torque += ((centerX - seesaw.cx) / seesaw.halfLength) * mass;
+    }
+    if (anyone && Math.abs(torque) > 0.05) {
+      const target = torque > 0 ? seesaw.maxTilt : -seesaw.maxTilt;
+      const rate = 0.45 * dt;
+      const cur = state.seesawTilts[i]!;
+      state.seesawTilts[i] = cur + Math.max(-rate, Math.min(rate, target - cur));
+    }
+    // 站在板上的人随板面升降
+    for (const id of CHARACTER_IDS) {
+      const p = state.players[id];
+      if (p.surface !== "seesaw" || p.seesawIndex !== i || !p.onGround) continue;
+      const centerX = p.x + CHARACTERS[id].w / 2;
+      if (Math.abs(centerX - seesaw.cx) > seesaw.halfLength + 6) {
+        p.surface = null;
+        p.onGround = false;
+        continue;
+      }
+      p.y = seesawSurfaceY(seesaw, state.seesawTilts[i]!, centerX) - CHARACTERS[id].h;
+      p.vy = 0;
+    }
+  });
 }
 
 /** 当前所有实体碰撞盒：平台 + 关闭状态的挡板。 */
@@ -196,6 +255,7 @@ function stepPlayer(state: GameState, p: Player, input: PlayerInput, dt: number)
   if (p.jumpBuffer > 0 && (p.onGround || p.coyote > 0)) {
     p.vy = -JUMP_VELOCITY;
     p.onGround = false;
+    p.surface = null;
     p.coyote = 0;
     p.jumpBuffer = 0;
   }
@@ -221,15 +281,19 @@ function stepPlayer(state: GameState, p: Player, input: PlayerInput, dt: number)
   p.x = Math.max(0, Math.min(p.x, WORLD_W - def.w));
 
   // Y 轴移动 + 落地/顶头
+  const prevFeet = p.y + def.h;
   p.y += p.vy * dt;
   const wasGround = p.onGround;
   p.onGround = false;
+  const prevSurface = p.surface;
+  p.surface = null;
   for (const s of solids) {
     if (!rectsOverlap(playerRect(p), s)) continue;
     if (p.vy >= 0 && p.y + def.h - s.y <= Math.max(18, p.vy * dt + 2)) {
       p.y = s.y - def.h;
       p.vy = 0;
       p.onGround = true;
+      p.surface = "platform";
     } else if (p.vy < 0) {
       p.y = s.y + s.h;
       p.vy = 0;
@@ -238,7 +302,27 @@ function stepPlayer(state: GameState, p: Player, input: PlayerInput, dt: number)
       p.y = s.y - def.h;
       p.vy = 0;
       p.onGround = true;
+      p.surface = "platform";
     }
+  }
+
+  // 跷跷板板面：下落时脚底穿过板面则站上板（容差覆盖沿斜面行走）
+  if (!p.onGround && p.vy >= 0) {
+    const centerX = p.x + def.w / 2;
+    state.level.seesaws.forEach((seesaw, i) => {
+      if (p.onGround) return;
+      if (Math.abs(centerX - seesaw.cx) > seesaw.halfLength) return;
+      const surfaceY = seesawSurfaceY(seesaw, state.seesawTilts[i]!, centerX);
+      const feet = p.y + def.h;
+      const tolerance = prevSurface === "seesaw" ? 8 : 2;
+      if (prevFeet <= surfaceY + tolerance && feet >= surfaceY - 2) {
+        p.y = surfaceY - def.h;
+        p.vy = 0;
+        p.onGround = true;
+        p.surface = "seesaw";
+        p.seesawIndex = i;
+      }
+    });
   }
 
   // 兜底：掉出画面下方则回到出生点（正常关卡有地面，不应触发）
@@ -258,6 +342,7 @@ export function stepGame(
   state.deathTimer = Math.max(0, state.deathTimer - dt);
   if (state.won) return; // 通关后冻结，按 R 重开
   updateMechanisms(state);
+  updateSeesaws(state, dt);
   for (const id of CHARACTER_IDS) {
     stepPlayer(state, state.players[id], inputs[id], dt);
   }

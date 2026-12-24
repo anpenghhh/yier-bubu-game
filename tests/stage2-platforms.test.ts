@@ -43,11 +43,11 @@ describe("功能点2：平台碰撞", () => {
   it("从空中落到平台上站稳，不穿透", () => {
     const s = createGame();
     s.players.yier.x = 500;
-    s.players.yier.y = 300; // 中层左段（y=430）上方
+    s.players.yier.y = 300; // 中层左段（y=410）上方
     s.players.yier.vy = 800; // 高速下落也不穿
     run(s, IDLE_INPUT, 1);
     expect(s.players.yier.onGround).toBe(true);
-    expect(feet(s)).toBeCloseTo(430, 5);
+    expect(feet(s)).toBeCloseTo(410, 5);
   });
 
   it("侧面撞墙被挡住，不能穿墙", () => {
@@ -75,22 +75,22 @@ describe("功能点2：平台碰撞", () => {
       stepGame(s, { yier: { left: false, right: false, jump: i < 40 }, bubu: IDLE_INPUT }, FIXED_DT);
       minHead = Math.min(minHead, s.players.yier.y);
     }
-    // 头顶最多碰到平台底面 430+18=448，不能穿进平台
-    expect(minHead).toBeGreaterThanOrEqual(448 - 0.01);
+    // 头顶最多碰到平台底面 410+18=428，不能穿进平台
+    expect(minHead).toBeGreaterThanOrEqual(428 - 0.01);
     expect(feet(s)).toBeCloseTo(596, 5);
   });
 
   it("走出平台边缘会掉下去", () => {
     const s = createGame();
     s.players.yier.x = 760; // 中层右段（620~780）上
-    s.players.yier.y = 430 - CHARACTERS.yier.h;
+    s.players.yier.y = 410 - CHARACTERS.yier.h;
     run(s, RIGHT, 1.2);
-    expect(feet(s)).toBeGreaterThan(430);
+    expect(feet(s)).toBeGreaterThan(410);
   });
 });
 
 describe("功能点2：台阶跳跃够得着（路线可行性）", () => {
-  it("地面 -> 右侧台阶（515）", () => {
+  it("地面 -> 右侧台阶（500）", () => {
     const s = createGame();
     s.players.yier.x = 720; // 苦瓜汁池（640~710）之后
     let jumped = false;
@@ -101,13 +101,13 @@ describe("功能点2：台阶跳跃够得着（路线可行性）", () => {
       if (jumped && s.players.yier.onGround) break;
     }
     expect(s.players.yier.onGround).toBe(true);
-    expect(feet(s)).toBeCloseTo(515, 5);
+    expect(feet(s)).toBeCloseTo(500, 5);
   });
 
-  it("右侧台阶 -> 中层右段（430）", () => {
+  it("右侧台阶 -> 中层右段（410）", () => {
     const s = createGame();
     s.players.yier.x = 880;
-    s.players.yier.y = 515 - CHARACTERS.yier.h;
+    s.players.yier.y = 500 - CHARACTERS.yier.h;
     let jumped = false;
     for (let i = 0; i < Math.round(3 / FIXED_DT); i++) {
       const wantJump = !jumped && s.players.yier.x < 825;
@@ -116,6 +116,6 @@ describe("功能点2：台阶跳跃够得着（路线可行性）", () => {
       if (jumped && s.players.yier.onGround) break;
     }
     expect(s.players.yier.onGround).toBe(true);
-    expect(feet(s)).toBeCloseTo(430, 5);
+    expect(feet(s)).toBeCloseTo(410, 5);
   });
 });

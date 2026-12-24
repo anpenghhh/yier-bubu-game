@@ -1,7 +1,7 @@
 import { CHARACTERS } from "./characters";
 import { WORLD_H, WORLD_W } from "./constants";
 import { isBarrierOpen, isButtonPressed, isInDoor, type GameState, type Player } from "./game";
-import type { Barrier, ButtonSwitch, Pool } from "./level";
+import type { Barrier, ButtonSwitch, Pool, Seesaw } from "./level";
 import type { CharacterId } from "./types";
 import type { Rect } from "./types";
 
@@ -464,6 +464,57 @@ export function drawBarrier(
   ctx.restore();
 }
 
+export function drawSeesaw(
+  ctx: CanvasRenderingContext2D,
+  seesaw: Seesaw,
+  tilt: number,
+): void {
+  const angle = Math.atan(tilt);
+  ctx.save();
+  // 支点底座（坐在中层平台上）
+  ctx.fillStyle = "#6b7a68";
+  ctx.strokeStyle = "#39463a";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(seesaw.cx - 26, seesaw.cy + 42);
+  ctx.lineTo(seesaw.cx + 26, seesaw.cy + 42);
+  ctx.lineTo(seesaw.cx, seesaw.cy + 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // 木板
+  ctx.translate(seesaw.cx, seesaw.cy);
+  ctx.rotate(angle);
+  ctx.fillStyle = "#b07a45";
+  roundRect(ctx, { x: -seesaw.halfLength, y: -6, w: seesaw.halfLength * 2, h: 12 }, 6);
+  ctx.fill();
+  ctx.strokeStyle = "#6e4a26";
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(110,74,38,0.5)";
+  ctx.lineWidth = 1.5;
+  for (let x = -seesaw.halfLength + 24; x < seesaw.halfLength; x += 28) {
+    ctx.beginPath();
+    ctx.moveTo(x, -5);
+    ctx.lineTo(x, 5);
+    ctx.stroke();
+  }
+  // 两端粉/橘垫子，提示站人位置
+  ctx.fillStyle = "#ff8fb8";
+  roundRect(ctx, { x: -seesaw.halfLength + 4, y: -11, w: 44, h: 7 }, 4);
+  ctx.fill();
+  ctx.fillStyle = "#ffa03d";
+  roundRect(ctx, { x: seesaw.halfLength - 48, y: -11, w: 44, h: 7 }, 4);
+  ctx.fill();
+  ctx.restore();
+  // 支点圆钉
+  ctx.save();
+  ctx.fillStyle = "#39463a";
+  ctx.beginPath();
+  ctx.arc(seesaw.cx, seesaw.cy + 2, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export function render(ctx: CanvasRenderingContext2D, state: GameState): void {
   drawBackground(ctx, state.time);
   for (const platform of state.level.platforms) drawPlatform(ctx, platform);
@@ -471,6 +522,9 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState): void {
   for (const barrier of state.level.barriers) {
     drawBarrier(ctx, barrier, isBarrierOpen(state, barrier.id), state.time);
   }
+  state.level.seesaws.forEach((seesaw, i) => {
+    drawSeesaw(ctx, seesaw, state.seesawTilts[i] ?? 0);
+  });
   for (const button of state.level.buttons) {
     drawButton(ctx, button, isButtonPressed(state, button));
   }

@@ -129,11 +129,11 @@ describe("功能点3：收集物收集规则", () => {
 describe("功能点3：出口双门通关", () => {
   it("只有一人到门前不通关，两人同时到各自门前才通关", () => {
     const s = createGame();
-    place(s, "yier", 797, 270); // 一二的门 x790~838，顶层
+    place(s, "yier", 797, 250); // 一二的门 x790~838，顶层
     run(s, 0.1);
     expect(isInDoor(s, "yier")).toBe(true);
     expect(s.won).toBe(false);
-    place(s, "bubu", 875, 270); // 布布的门 x870~918
+    place(s, "bubu", 875, 250); // 布布的门 x870~918
     run(s, 0.1);
     expect(isInDoor(s, "bubu")).toBe(true);
     expect(s.won).toBe(true);
@@ -141,8 +141,8 @@ describe("功能点3：出口双门通关", () => {
 
   it("站到对方的门前不算", () => {
     const s = createGame();
-    place(s, "yier", 877, 270); // 一二站布布的门
-    place(s, "bubu", 795, 270); // 布布站一二的门
+    place(s, "yier", 877, 250); // 一二站布布的门
+    place(s, "bubu", 795, 250); // 布布站一二的门
     run(s, 0.1);
     expect(isInDoor(s, "yier")).toBe(false);
     expect(isInDoor(s, "bubu")).toBe(false);

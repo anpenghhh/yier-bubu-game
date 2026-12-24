@@ -52,7 +52,7 @@ describe("功能点1：双人同键盘操作", () => {
   it("角色不能走出画面左右边界", () => {
     const s = createGame();
     s.players.bubu.x = 500;
-    s.players.bubu.y = 270 - CHARACTERS.bubu.h; // 顶层平台上（蜂蜜池布布能进），右侧无遮挡
+    s.players.bubu.y = 250 - CHARACTERS.bubu.h; // 顶层平台上（蜂蜜池布布能进），右侧无遮挡
     run(s, { yier: { left: true, right: false, jump: false }, bubu: { left: false, right: true, jump: false } }, 5);
     expect(s.players.yier.x).toBe(0);
     expect(s.players.bubu.x).toBe(WORLD_W - CHARACTERS.bubu.w);
