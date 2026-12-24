@@ -41,7 +41,7 @@ body {
 .hint .yier { color: #ff9ec4; }
 .hint .bubu { color: #ffb84d; }
 
-#restart {
+#restart, #pause, .level-btn {
   font: inherit;
   font-size: 14px;
   padding: 6px 14px;
@@ -51,7 +51,9 @@ body {
   color: #5a3d28;
   cursor: pointer;
 }
-#restart:hover { background: #ff7096; }
+#restart:hover, #pause:hover, .level-btn:hover { background: #ff7096; }
+.level-select { display: inline-flex; gap: 6px; }
+.level-btn.active { background: #b03060; border-color: #b03060; }
 
 .stage {
   position: relative;
@@ -103,3 +105,43 @@ canvas#game {
   35% { transform: scale(1.14); color: #b03060; }
   100% { transform: scale(1); }
 }
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 240, 246, 0.55);
+  backdrop-filter: blur(2px);
+}
+.overlay[hidden] { display: none; }
+.overlay .card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid #ffb7c9;
+  border-radius: 20px;
+  padding: 28px 36px;
+  text-align: center;
+  box-shadow: 0 16px 44px rgba(176, 48, 96, 0.25);
+  max-width: 86%;
+}
+.overlay h2 { margin: 0 0 12px; font-size: 30px; color: #b03060; }
+.overlay .story { margin: 0 0 14px; line-height: 1.75; color: #6e4a26; }
+.overlay .keys { margin: 0 0 18px; font-size: 15px; }
+.overlay .keys .yier { color: #e75480; }
+.overlay .keys .bubu { color: #e07b2a; }
+.overlay .tiny { margin: 12px 0 0; font-size: 13px; color: #a98a6d; }
+.overlay .hearts { margin: 0 0 8px; font-size: 30px; color: #ff7096; letter-spacing: 6px; }
+.overlay .row { display: flex; gap: 12px; justify-content: center; }
+.overlay button {
+  font: inherit;
+  font-size: 16px;
+  padding: 9px 26px;
+  border-radius: 999px;
+  border: 1px solid #e5989b;
+  background: #fff;
+  color: #b03060;
+  cursor: pointer;
+}
+.overlay button.primary { background: #ff8fab; color: #fff; border-color: #ff8fab; font-weight: 700; }
+.overlay button:hover { filter: brightness(1.05); }

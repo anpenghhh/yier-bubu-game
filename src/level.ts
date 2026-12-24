@@ -49,6 +49,7 @@ export interface Collectible {
  */
 export interface Level {
   name: string;
+  theme: "forest" | "sunset";
   spawns: Record<CharacterId, SpawnPoint>;
   platforms: Rect[];
   pools: Pool[];
@@ -66,7 +67,8 @@ export interface Level {
  * 中层左段有跷跷板：一端站人压低，另一端翘起把伙伴抬向顶层。
  */
 export const LEVEL1: Level = {
-  name: "第一关 · 森林神庙",
+  name: "第一关 · 糖果森林",
+  theme: "forest",
   spawns: {
     yier: { x: 70, feetY: 596 },
     bubu: { x: 140, feetY: 596 },
@@ -106,3 +108,51 @@ export const LEVEL1: Level = {
     bubu: { x: 870, y: 178, w: 48, h: 72 },
   },
 };
+
+/**
+ * 第二关「蜂蜜小径」：第一关的镜像路线（从右往左闯），
+ * 夕阳主题。出生在右下，跳池向左，上台阶过挡板，
+ * 跷跷板在右侧把伙伴抬向左上双门。
+ */
+export const LEVEL2: Level = {
+  name: "第二关 · 蜂蜜小径",
+  theme: "sunset",
+  spawns: {
+    yier: { x: 856, feetY: 596 },
+    bubu: { x: 782, feetY: 596 },
+  },
+  platforms: [
+    { x: 0, y: 596, w: 960, h: 44 },
+    { x: 10, y: 500, w: 150, h: 18 },
+    { x: 180, y: 410, w: 160, h: 18 },
+    { x: 360, y: 410, w: 600, h: 18 },
+    { x: 0, y: 250, w: 520, h: 18 },
+  ],
+  pools: [
+    { kind: "milk", rect: { x: 570, y: 584, w: 90, h: 12 } },
+    { kind: "honey", rect: { x: 400, y: 584, w: 90, h: 12 } },
+    { kind: "bitter", rect: { x: 250, y: 584, w: 70, h: 12 } },
+    { kind: "milk", rect: { x: 820, y: 398, w: 80, h: 12 } },
+    { kind: "honey", rect: { x: 320, y: 238, w: 80, h: 12 } },
+  ],
+  barriers: [{ id: "gate1", rect: { x: 352, y: 280, w: 16, h: 130 }, owner: "bubu" }],
+  buttons: [
+    { barrierId: "gate1", rect: { x: 226, y: 398, w: 44, h: 12 }, owner: "bubu" },
+    { barrierId: "gate1", rect: { x: 416, y: 398, w: 44, h: 12 }, owner: "yier" },
+  ],
+  seesaws: [{ cx: 660, cy: 368, halfLength: 120, maxTilt: 0.34 }],
+  collectibles: [
+    { x: 615, y: 558, element: "milk" },
+    { x: 445, y: 558, element: "honey" },
+    { x: 860, y: 370, element: "milk" },
+    { x: 260, y: 370, element: "honey" },
+    { x: 460, y: 205, element: "milk" },
+    { x: 360, y: 198, element: "honey" },
+  ],
+  doors: {
+    yier: { x: 122, y: 178, w: 48, h: 72 },
+    bubu: { x: 42, y: 178, w: 48, h: 72 },
+  },
+};
+
+export const LEVELS: Level[] = [LEVEL1, LEVEL2];

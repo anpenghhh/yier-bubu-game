@@ -684,7 +684,7 @@ export function drawSeesaw(
 }
 
 export function render(ctx: CanvasRenderingContext2D, state: GameState): void {
-  drawBackground(ctx, state.time);
+  drawBackground(ctx, state.time, state.level.theme);
   for (const platform of state.level.platforms) drawPlatform(ctx, platform);
   for (const pool of state.level.pools) drawPool(ctx, pool, state.time);
   for (const barrier of state.level.barriers) {

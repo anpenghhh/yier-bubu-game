@@ -12,16 +12,18 @@
         <div class="controls">
           <span class="hint"><b class="yier">一二</b> A/D 移动 · W 跳</span>
           <span class="hint"><b class="bubu">布布</b> ←/→ 移动 · ↑ 跳</span>
+          <span class="level-select" id="level-select"></span>
+          <button id="pause" type="button">暂停 (P)</button>
           <button id="restart" type="button">重新开始 (R)</button>
         </div>
       </header>
       <div class="stage">
         <canvas id="game" width="960" height="640"></canvas>
-        <div id="banner" class="banner" hidden></div>
+        <div id="overlay" class="overlay"></div>
       </div>
       <footer class="statusbar">
         <span id="status"></span>
-        <span class="rules">牛奶池只有一二能进 · 蜂蜜池只有布布能进 · 苦瓜汁池都不能碰 · 两人同时站到各自的门前通关</span>
+        <span class="rules">牛奶池只有一二能进 · 蜂蜜池只有布布能进 · 苦瓜汁池都不能碰 · 两人同时站到各自的门前，一起回家贴贴</span>
       </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>

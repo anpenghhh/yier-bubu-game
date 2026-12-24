@@ -472,3 +472,12 @@ export function stepGame(
   updateMechanisms(state);
   applyRules(state);
 }
+
+/** 通关评级（爱心数 1~3）：收集越全、死亡越少越高。 */
+export function settlementRating(state: GameState): number {
+  const total = state.collectibles.length;
+  const got = state.collectibles.filter((c) => c.collected).length;
+  if (got === total && state.deaths === 0) return 3;
+  if (got >= Math.ceil(total / 2) && state.deaths <= 3) return 2;
+  return 1;
+}
