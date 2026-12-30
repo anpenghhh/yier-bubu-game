@@ -4,6 +4,7 @@ import { fanTimeLeft, isBarrierOpen, isButtonPressed, isFanOn, isInDoor, mirrorA
 import type { Barrier, ButtonSwitch, Fan, IceZone, Lever, LevelTheme, Mover, Pool, Portal, RainbowPuzzle, Seesaw, Spring } from "./level";
 import type { CharacterId } from "./types";
 import type { Rect } from "./types";
+import { drawSprite, spriteFrame } from "./sprites";
 
 /**
  * 全部画面用 Canvas 代码手绘，不使用任何网上下载的一二布布素材图。
@@ -704,6 +705,11 @@ export function drawCharacterPortrait(
   time = 0,
   outfit = "classic",
 ): void {
+  // 经典装用精灵图待机帧；换装预览仍用代码手绘（配饰画在手绘熊身上）
+  if (outfit === "classic") {
+    const frame = spriteFrame({ onGround: true, vx: 0, vy: 0, landTimer: 0 }, time, id);
+    if (drawSprite(ctx, id, cx, feetY, height, 1, frame)) return;
+  }
   ctx.save();
   ctx.translate(cx, feetY);
   const s = height / 112; // 设计高 112（含耳朵）
@@ -754,11 +760,17 @@ export function drawCharacter(ctx: CanvasRenderingContext2D, p: Player, time: nu
     ctx.restore();
   }
 
-  ctx.save();
-  ctx.translate(cx, feetY - bob);
-  ctx.scale((visualH / 112) / Math.sqrt(squash), (visualH / 112) * squash);
-  drawBear(ctx, p.id, time, walking, p.facing, outfit, p.dizzyTimer > 0 ? "dizzy" : p.happyTimer > 0 ? "happy" : "normal");
-  ctx.restore();
+  // 精灵图优先（待机/走路/跳跃帧动画）；图片未加载完或穿了换装配饰时回退代码手绘
+  const drewSprite =
+    outfit === "classic" &&
+    drawSprite(ctx, p.id, cx, feetY, visualH, p.facing, spriteFrame(p, time, p.id));
+  if (!drewSprite) {
+    ctx.save();
+    ctx.translate(cx, feetY - bob);
+    ctx.scale((visualH / 112) / Math.sqrt(squash), (visualH / 112) * squash);
+    drawBear(ctx, p.id, time, walking, p.facing, outfit, p.dizzyTimer > 0 ? "dizzy" : p.happyTimer > 0 ? "happy" : "normal");
+    ctx.restore();
+  }
 
   // 名字牌（白底深字，浅色背景上也看得清）
   ctx.save();

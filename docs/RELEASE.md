@@ -92,16 +92,17 @@ npm run test-html    # 生成单文件测试环境 HTML（唯一测试入口，�
   正式 Publish 后才生效。另外 App 未做 Apple 签名/公证，更新后首次打开
   可能仍要右键 → 打开。
 
-## 网页版自动部署（GitHub Pages）— 已接入，待 Juy 开启一次
+## 网页版部署（GitHub Pages）— 已上线
 
-`.github/workflows/pages.yml` 已就绪：push 到 `main`（或在 Actions 页面手动触发）
-时自动跑测试、构建 stable 正式版、用官方 `actions/deploy-pages` 部署。
-`dev` 分支不部署，实验功能不会上正式网页版。Vite 的 `base` 已设为相对路径
-`./`，子路径部署、Tauri、本地 dev、单文件测试环境 HTML 都不受影响。
+正式版网页已上线：https://anpenghhh.github.io/yier-bubu-game/
+（Settings → Pages → Source 为 Deploy from a branch，分支 `gh-pages` / root；
+关站：同页 "Your site is live at" 右侧 ··· → Unpublish site。）
 
-**Juy 只需开启一次**：GitHub 仓库 → Settings → Pages → Build and deployment
-→ Source 选 **GitHub Actions**。之后每次合并 `main` 自动上线，
-地址是 https://anpenghhh.github.io/yier-bubu-game/ ，打开链接即玩最新正式版。
+当前部署方式：把 `main` 的 stable 构建内联成单文件 `index.html`，
+推送到 `gh-pages` 分支。`.github/workflows/pages.yml` 的自动部署还没推上
+GitHub（Muse 的 GitHub App 没有 workflows 权限），等 workflow 文件从
+Juy 的 Mac 推上去、Pages Source 改成 GitHub Actions 后，才是合并 main
+自动上线。
 
 ## 其他待办
 

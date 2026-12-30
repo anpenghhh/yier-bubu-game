@@ -23,16 +23,16 @@ describe("更新日志数据", () => {
     }
   });
 
-  it("v0.3.0 是已发布的当前版本，含 13 项更新内容", () => {
+  it("v0.3.0 是已发布的当前版本，含 14 项更新内容", () => {
     const current = changelogFor(APP_VERSION);
     expect(APP_VERSION).toBe("0.3.0");
     expect(current?.version).toBe("0.3.0");
     expect(current?.status).toBe("released");
     expect(isCurrentVersion(current!)).toBe(true);
     expect(latestReleased()?.version).toBe(APP_VERSION);
-    expect(current?.highlights).toHaveLength(13);
+    expect(current?.highlights).toHaveLength(14);
     const text = current!.highlights.join(" ");
-    for (const keyword of ["传送门", "蒲公英风扇", "蜂蜜罐箱子", "饼干崩塌砖", "冰面", "彩虹桥", "逃亡模式", "爱心钻石", "海边夏日", "每日一关"]) {
+    for (const keyword of ["传送门", "蒲公英风扇", "蜂蜜罐箱子", "饼干崩塌砖", "冰面", "彩虹桥", "逃亡模式", "爱心钻石", "海边夏日", "每日一关", "精灵图"]) {
       expect(text).toContain(keyword);
     }
     expect(changelogFor("0.2.0")?.status).toBe("released");
