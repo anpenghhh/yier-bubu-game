@@ -37,10 +37,22 @@ function runBots(s: GameState, targets: Record<CharacterId, number>, seconds: nu
   return done();
 }
 
-describe("六关完整性", () => {
-  it("共 6 关，主题各不相同", () => {
-    expect(LEVELS).toHaveLength(6);
-    expect(new Set(LEVELS.map((l) => l.theme)).size).toBe(6);
+describe("十二关完整性", () => {
+  it("共 12 关：熊熊村 6 关 + 海边夏日 6 关", () => {
+    expect(LEVELS).toHaveLength(12);
+    expect(LEVELS.slice(0, 6).every((l) => l.chapter === "熊熊村")).toBe(true);
+    expect(LEVELS.slice(6).every((l) => l.chapter === "海边夏日" && l.theme === "beach")).toBe(true);
+    expect(new Set(LEVELS.slice(0, 6).map((l) => l.theme)).size).toBe(6);
+  });
+
+  it("新机关逐关在海边章节正式出现", () => {
+    expect(LEVELS[6]!.portals?.length).toBeGreaterThan(0);
+    expect(LEVELS[7]!.fans?.length).toBeGreaterThan(0);
+    expect(LEVELS[8]!.boxes?.length).toBeGreaterThan(0);
+    expect(LEVELS[9]!.crumbles?.length).toBeGreaterThan(0);
+    expect(LEVELS[10]!.iceZones?.length).toBeGreaterThan(0);
+    expect(LEVELS[11]!.rainbow?.length).toBeGreaterThan(0);
+    expect(LEVELS[11]!.heartDiamond).toBeDefined();
   });
 
   it("每关出生点安全、收集物 3+3、池宽可跳过、双门落在平台上", () => {
@@ -69,7 +81,7 @@ describe("六关完整性", () => {
     expect(LEVELS[5]!.levers?.length).toBeGreaterThan(0);
   });
 
-  it.each([2, 4])("第 %i 关（左往右）地面机器人路线可达右侧", (idx) => {
+  it.each([2, 4, 6, 8, 10, 11])("第 %i 关（左往右）地面机器人路线可达右侧", (idx) => {
     const s = createGame(LEVELS[idx]);
     // 第五关地面有蹦床，机器人会被弹起，目标放宽到 x>680
     const ok = runBots(s, { yier: 735, bubu: 735 }, 16, () =>
@@ -78,7 +90,7 @@ describe("六关完整性", () => {
     expect(s.deaths).toBe(0);
   });
 
-  it.each([3, 5])("第 %i 关（右往左）地面机器人路线可达左侧", (idx) => {
+  it.each([3, 5, 7, 9])("第 %i 关（右往左）地面机器人路线可达左侧", (idx) => {
     const s = createGame(LEVELS[idx]);
     const ok = runBots(s, { yier: 225, bubu: 225 }, 16, () =>
       ["yier", "bubu"].every((id) => s.players[id as CharacterId].x < 280));
@@ -86,9 +98,10 @@ describe("六关完整性", () => {
     expect(s.deaths).toBe(0);
   });
 
-  it.each([2, 3, 4, 5])("第 %i 关顶层机器人走到双门通关", (idx) => {
+  it.each([2, 3, 4, 5, 6, 7, 8, 9, 10, 11])("第 %i 关顶层机器人走到双门通关", (idx) => {
     const level = LEVELS[idx]!;
     const s = createGame(level);
+    if (level.heartDiamond) s.diamondCollected = true; // 钻石关先假定已拿到，只验顶层路线
     const topY = level.doors.yier.y + level.doors.yier.h;
     const startX = level.doors.yier.x > 480 ? 460 : 460;
     place(s, "yier", startX, topY);

@@ -39,6 +39,26 @@ describe("存档系统", () => {
     expect(second).not.toContain("first-win");
   });
 
+  it("老存档兼容：6 关时代通关进度与爱心保留，第 7 关解锁", () => {
+    const s = memStorage();
+    // v0.2.0 老存档：unlocked 封顶 6，前 6 关都有爱心
+    s.setItem(SAVE_KEY, JSON.stringify({
+      version: 1, unlocked: 6,
+      hearts: { 0: 3, 1: 2, 2: 3, 3: 1, 4: 2, 5: 3 },
+      bestTime: { 0: 55 }, totalCollected: 30, totalWins: 9,
+      outfits: { yier: "scarf", bubu: "classic" },
+      muted: false, music: true, achievements: ["first-win"],
+    }));
+    const loaded = loadSave(s, 12);
+    expect(loaded.unlocked).toBe(7);
+    expect(totalHearts(loaded)).toBe(14);
+    expect(loaded.bestTime[0]).toBe(55);
+    expect(loaded.outfits.yier).toBe("scarf");
+    // 没通关第 6 关的老存档不乱解锁
+    s.setItem(SAVE_KEY, JSON.stringify({ version: 1, unlocked: 6, hearts: { 0: 2 } }));
+    expect(loadSave(s, 12).unlocked).toBe(6);
+  });
+
   it("存档可序列化往返", () => {
     const s = memStorage();
     const save = defaultSave();

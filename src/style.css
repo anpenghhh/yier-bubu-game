@@ -238,3 +238,75 @@ kbd {
 }
 .bubu-touch button { background: rgba(255, 217, 138, 0.78); color: #7a4416; }
 .touch-group button:active { transform: scale(0.92); filter: brightness(1.1); }
+
+/* ---------- 测试环境角标（仅 dev 渠道，正式版不显示） ---------- */
+.dev-badge {
+  position: fixed; left: 10px; bottom: 10px; z-index: 50; pointer-events: none;
+  font-size: 12px; font-weight: 700; color: #386641;
+  background: rgba(233, 245, 219, 0.92); border: 2px solid #a7c957;
+  padding: 4px 12px; border-radius: 999px;
+}
+.version-line { opacity: 0.85; }
+.menu-card { padding: 16px 32px 18px; }
+.menu-card .menu-stats { margin-top: 10px; }
+.menu-card .tiny { margin-top: 6px; }
+
+/* ---------- 自动更新弹窗 ---------- */
+.update-backdrop {
+  position: fixed; inset: 0; z-index: 60; display: flex;
+  align-items: center; justify-content: center;
+  background: rgba(90, 61, 40, 0.35); backdrop-filter: blur(2px);
+  animation: overlay-in .3s ease;
+}
+.update-card { width: min(520px, 92vw); }
+.update-notes {
+  text-align: left; white-space: pre-wrap; line-height: 1.7; font-size: 14.5px;
+  color: #6e4a26; background: rgba(255, 240, 246, 0.8);
+  border: 2px dashed #f3c6d3; border-radius: 16px;
+  padding: 12px 16px; margin: 0 0 14px; max-height: 220px; overflow: auto;
+}
+.update-status { min-height: 20px; margin-bottom: 10px !important; }
+.update-card .btn:disabled { opacity: 0.55; cursor: wait; transform: none; }
+
+/* ---------- 检查更新 / 更新日志 ---------- */
+.btn.small { font-size: 14px; padding: 7px 16px; }
+a.btn { text-decoration: none; display: inline-block; }
+.changelog-card { width: min(640px, 94%); }
+.changelog-list { text-align: left; max-height: 380px; overflow: auto; padding-right: 6px; }
+.changelog-entry {
+  border: 2px solid #ffd6e0; border-radius: 18px; background: #fff;
+  padding: 12px 18px 8px; margin-bottom: 12px;
+}
+.changelog-entry.upcoming { border-style: dashed; background: rgba(255, 248, 236, 0.9); }
+.changelog-entry h3 { margin: 0 0 6px; font-size: 18px; color: #b03060; }
+.changelog-badge {
+  font-size: 12px; font-weight: 700; color: #386641; vertical-align: 2px;
+  background: #e9f5db; border: 1.5px solid #a7c957; border-radius: 999px; padding: 1px 9px;
+}
+.changelog-entry.upcoming .changelog-badge { color: #7a4416; background: #fff3d6; border-color: #ffa03d; }
+.changelog-date { font-size: 13px; color: #a98a6d; font-weight: 400; }
+.changelog-entry ul { margin: 0 0 8px; padding-left: 20px; line-height: 1.75; color: #6e4a26; font-size: 14.5px; }
+
+.diamond-line { color: #e75480; font-weight: 700; }
+
+/* ---------- 选关地图章节分组（12 关） ---------- */
+.map-chapters { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 6px; }
+.map-chapter { background: rgba(255,255,255,0.55); border: 2px dashed #f3c6d3; border-radius: 18px; padding: 8px 12px 12px; }
+.map-chapter h3 { margin: 2px 0 8px; font-size: 17px; color: #b03060; text-align: left; }
+.map-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.map-grid .map-node {
+  position: static; transform: none; width: auto; height: 92px; border-radius: 20px;
+  padding: 6px 2px;
+}
+.map-grid .map-node:hover:not(.locked) { transform: translateY(-3px) scale(1.04); }
+.map-node .node-name { font-size: 13px; line-height: 1.25; }
+@media (max-width: 640px) { .map-grid { grid-template-columns: repeat(3, 1fr); } }
+
+.lb-table { width: 100%; font-size: 14px; }
+.lb-table th { text-align: left; padding: 4px 14px 6px 0; color: #b03060; }
+.lb-table td { padding: 3px 14px 3px 0; }
+.lb-top { color: #8a6a4f; font-size: 13px; }
+
+.menu-card .btn { padding: 8px 26px; }
+.menu-card .btn.primary { padding: 10px 38px; }
+.menu-card .menu-stats { margin-top: 10px; }
